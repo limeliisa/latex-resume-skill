@@ -64,9 +64,9 @@ export function dialog({id,title,description,children}) {
  node.addEventListener('click',event=>{if(event.target===node){const r=node.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)node.close();}});
  return node;
 }
-export function templateCard(template,selected,onChoose) {
+export function templateCard(template,selected,onChoose,language='zh') {
  const card=button({label:template.name,variant:'card','aria-pressed':String(selected)});
- card.classList.add('template-card');card.replaceChildren(el('div',{className:'template-sheet'},el('img',{src:'/assets/templates/thumbnails/'+encodeURIComponent(template.thumbnail),alt:`${template.name}模板缩略图`,loading:'lazy'})),el('div',{className:'template-card-info'},el('strong',{},template.name),el('span',{},template.description)),el('span',{className:'template-check'},icon('check')));
+ card.classList.add('template-card');card.replaceChildren(el('div',{className:'template-sheet'},el('img',{src:'/assets/templates/thumbnails/'+encodeURIComponent(template.thumbnails?.[language]||template.thumbnail),alt:`${template.name}模板缩略图`,loading:'lazy'})),el('div',{className:'template-card-info'},el('strong',{},template.name),el('span',{},template.description)),el('span',{className:'template-check'},icon('check')));
  card.onclick=onChoose;return card;
 }
 export function installPopups(root) {

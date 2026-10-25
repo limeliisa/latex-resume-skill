@@ -16,7 +16,7 @@ _TEMPLATES += tuple(json.loads((Path(__file__).resolve().parents[1] / "assets/te
 
 def catalogue():
     return [dict(item, license_files=list(item['license_files']),
-                 thumbnail=f"{item['id']}.png", layout=layout_metadata(item))
+                 thumbnail=f"{item['id']}.png", thumbnails={"zh": f"{item['id']}.png", "en": f"{item['id']}-en.png"}, layout=layout_metadata(item))
             for item in _TEMPLATES]
 
 

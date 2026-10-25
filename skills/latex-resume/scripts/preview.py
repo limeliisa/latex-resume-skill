@@ -257,7 +257,7 @@ class EditorHandler(BaseHTTPRequestHandler):
         elif path in {'/assets/fonts/NotoSansSC-Regular.ttf', '/assets/fonts/NotoSansSC-Bold.ttf'}:
             self.serve_file(SKILL / 'assets/fonts' / path.rsplit('/', 1)[-1])
         elif path.startswith('/assets/templates/thumbnails/'):
-            allowed = {f'/assets/templates/thumbnails/{item["id"]}.png' for item in catalogue()}
+            allowed = {f'/assets/templates/thumbnails/{name}' for item in catalogue() for name in item["thumbnails"].values()}
             if path not in allowed:
                 self.send_json(404, {'error': 'Unknown template thumbnail'})
                 return

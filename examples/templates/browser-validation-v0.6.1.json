@@ -1,0 +1,142 @@
+[
+  {
+    "id": "classic",
+    "name": "经典单栏",
+    "marker": "陈知远（验收01）",
+    "pdf_sha256": "13ca415ae07a5c4e49b8a4b13d0cb0dd663ca02673e2f56103ed4874a9e1dcb5",
+    "exports_verified": true
+  },
+  {
+    "id": "minimal",
+    "name": "简洁单栏",
+    "marker": "陈知远（验收02）",
+    "pdf_sha256": "f003841de9266d34cbc306f97ffe9f63147aeb0405d044dbc539c37dc9eadd6b",
+    "exports_verified": true
+  },
+  {
+    "id": "two-column",
+    "name": "彩色双栏",
+    "marker": "陈知远（验收03）",
+    "pdf_sha256": "0e3e4985a8edf4d0d5740b360ef42e1bf26737ad118d8ba899628c77645ddd51",
+    "exports_verified": true
+  },
+  {
+    "id": "compact",
+    "name": "紧凑单栏",
+    "marker": "陈知远（验收04）",
+    "pdf_sha256": "fe2793b0bd33b94e13bafa385c93a5a456484e576be12dda91f2cea257d9822e",
+    "exports_verified": true
+  },
+  {
+    "id": "modern",
+    "name": "现代左对齐",
+    "marker": "陈知远（验收05）",
+    "pdf_sha256": "5550ba52763e88692f05e57321125eaaa016fcd67052af38ab9841a605f4d72a",
+    "exports_verified": true
+  },
+  {
+    "id": "investment-banking",
+    "name": "投行经典",
+    "marker": "陈知远（验收06）",
+    "pdf_sha256": "58207248c139c2af894ed6ecafef218531cdd1328287ffd1eea2d6fbfa83408f",
+    "exports_verified": true
+  },
+  {
+    "id": "quant-research",
+    "name": "量化研究",
+    "marker": "陈知远（验收07）",
+    "pdf_sha256": "2a673dcbdca0da36f51918afaf4a2709664e1d0059ca63a5c92f3c706c66379b",
+    "exports_verified": true
+  },
+  {
+    "id": "quant-developer",
+    "name": "量化开发",
+    "marker": "陈知远（验收08）",
+    "pdf_sha256": "4d61abbfea6bb5c0f486046abc6456ad2b263196ccf1af25b7a3cf02772c773f",
+    "exports_verified": true
+  },
+  {
+    "id": "asset-management",
+    "name": "资产管理",
+    "marker": "陈知远（验收09）",
+    "pdf_sha256": "39ad8c467cc8a78b5c665009494ec57eb22b7fd72dafaa28a3bb64f6e9e52989",
+    "exports_verified": true
+  },
+  {
+    "id": "risk-analytics",
+    "name": "风险分析",
+    "marker": "陈知远（验收10）",
+    "pdf_sha256": "3f41c1178efa29eb7979834d1600f012bf7f84c3b524910ae661b08b0dc18075",
+    "exports_verified": true
+  },
+  {
+    "id": "trading",
+    "name": "交易策略",
+    "marker": "陈知远（验收11）",
+    "pdf_sha256": "c17c82de6a316333300db8cbe7fe34578354915e61d4e97e70e4f86d1ffb4455",
+    "exports_verified": true
+  },
+  {
+    "id": "equity-research",
+    "name": "证券研究",
+    "marker": "陈知远（验收12）",
+    "pdf_sha256": "1e8efbbc14e2a60df61536e2726bd1e31e457fa7ec34ec4904d839123a4e6d99",
+    "exports_verified": true
+  },
+  {
+    "id": "private-equity",
+    "name": "私募投资",
+    "marker": "陈知远（验收13）",
+    "pdf_sha256": "0ac8b7745ba1f216a34047046b31db492dfc4df881a6debe3474b9e2076a41e1",
+    "exports_verified": true
+  },
+  {
+    "id": "academic",
+    "name": "学术履历",
+    "marker": "陈知远（验收14）",
+    "pdf_sha256": "819d169e02e4a3852c3ab5697ebf57e7b25e86026ee9eb4502e0ac5b169512b0",
+    "exports_verified": true
+  },
+  {
+    "id": "research-engineer",
+    "name": "研究工程",
+    "marker": "陈知远（验收15）",
+    "pdf_sha256": "1d5038fa4d0f686dec6d06b52b65ece04b5ab315857eb066eed063af1c91e30d",
+    "exports_verified": true
+  },
+  {
+    "id": "graduate",
+    "name": "应届毕业生",
+    "marker": "陈知远（验收16）",
+    "pdf_sha256": "94f05ecbb27324d495d84b87baec318909ab4a5823cbcbc2f5e745e22fc4a35d",
+    "exports_verified": true
+  },
+  {
+    "id": "executive",
+    "name": "资深管理",
+    "marker": "陈知远（验收17）",
+    "pdf_sha256": "6b6e4aa6881af72127c7ac2f6ca7bb1fa24493bad45a2496aceca477a52929ca",
+    "exports_verified": true
+  },
+  {
+    "id": "consulting",
+    "name": "咨询顾问",
+    "marker": "陈知远（验收18）",
+    "pdf_sha256": "c9b98ac2bfbe4c85df0578537f0b65e5a934059824857a46a8b4cf6a9871bdc7",
+    "exports_verified": true
+  },
+  {
+    "id": "engineering",
+    "name": "工程技术",
+    "marker": "陈知远（验收19）",
+    "pdf_sha256": "57d652d65664a5f4303a48654f97d725a1ece2d2d193fe871b0ba5bc61d9630f",
+    "exports_verified": true
+  },
+  {
+    "id": "editorial",
+    "name": "编辑出版",
+    "marker": "陈知远（验收20）",
+    "pdf_sha256": "9f9e056a56c92645a7ecc7a575d2a5fc3fea2211778fd0889b2f8d21f4f8352d",
+    "exports_verified": true
+  }
+]

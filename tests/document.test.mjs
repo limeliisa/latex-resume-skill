@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { markdownToDocument as parse, documentToMarkdown as serialize, escapeText } from '../frontend/document.js';
-for(const name of ['zh','en','logos','styles','quant'])test(`example ${name} semantic roundtrip`,()=>{const source=readFileSync(new URL(`../skills/latex-resume/assets/templates/example-${name}.md`,import.meta.url),'utf8');const doc=parse(source);assert.deepEqual(parse(serialize(doc)),doc);});
+for(const name of ['zh','en','logos','styles','quant','quant-zh'])test(`example ${name} semantic roundtrip`,()=>{const source=readFileSync(new URL(`../skills/latex-resume/assets/templates/example-${name}.md`,import.meta.url),'utf8');const doc=parse(source);assert.deepEqual(parse(serialize(doc)),doc);});
 test('nested bold size and links',()=>{for(const s of ['<size:12>中文 **粗体**</size>','**正常 <size:11.5>字号</size>**','[**作品**](https://example.com)']){const doc=parse(s);assert.deepEqual(parse(serialize(doc)),doc);}});
 test('literal unicode and punctuation',()=>{const text='中文 🦀 * [] < > \\ | # _ ` !';const doc=parse(escapeText(text));assert.equal(doc.content[0].content[0].text,text);assert.deepEqual(parse(serialize(doc)),doc);});
 test('logos and sizes',()=>{const doc=parse('![logo:bupt@20] ![logo:github]');assert.equal(doc.content[0].content[2].attrs.size,10.5);assert.deepEqual(parse(serialize(doc)),doc);});

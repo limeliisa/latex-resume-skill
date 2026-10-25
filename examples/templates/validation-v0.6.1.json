@@ -1,0 +1,702 @@
+[
+  {
+    "template": "classic",
+    "example": "zh",
+    "passed": true,
+    "sha256": "a053a5e7c222b8b9ed70449fa05e5c2dec40cf84bcd8fccb135d0cea15dc515a",
+    "pages": 1
+  },
+  {
+    "template": "classic",
+    "example": "en",
+    "passed": true,
+    "sha256": "dec873fe61d918f52fedd03b7a953fff84408445c33cba469ce31c52b6838554",
+    "pages": 1
+  },
+  {
+    "template": "classic",
+    "example": "styles",
+    "passed": true,
+    "sha256": "a7d974d427eb1a50dda401a1837b2640253308027d6b4f7320eb4d22249c59e0",
+    "pages": 1
+  },
+  {
+    "template": "classic",
+    "example": "quant",
+    "passed": true,
+    "sha256": "7a70adc307f645fe24200439f2626cf6738fc13c2032255f6a952aed780b1b0e",
+    "pages": 1
+  },
+  {
+    "template": "classic",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "16fa51a4627153bb92452c1ecc7b1833bf75b8881926b8a028b1e4f4cbf7a690",
+    "pages": 1
+  },
+  {
+    "template": "minimal",
+    "example": "zh",
+    "passed": true,
+    "sha256": "c9681c40e4970b4cc770e1f0cf1a75beca5269e7d6c09470c4d4c099e36e6a8c",
+    "pages": 1
+  },
+  {
+    "template": "minimal",
+    "example": "en",
+    "passed": true,
+    "sha256": "7d9b2511ab62b8cb54826e3ae0ff36e491e7c61138095af159f9c064472af4be",
+    "pages": 1
+  },
+  {
+    "template": "minimal",
+    "example": "styles",
+    "passed": true,
+    "sha256": "1c558ba996fab30731121383a8421aba950d3c6bcc227c689f65d4a1e1183da5",
+    "pages": 1
+  },
+  {
+    "template": "minimal",
+    "example": "quant",
+    "passed": true,
+    "sha256": "3b4eba3e3501594f2008fe2a4f6ad3266bd580af6d04607489c33c56edf759f1",
+    "pages": 1
+  },
+  {
+    "template": "minimal",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "8165ffafb5d85d0a08ea9e37c5db7627d387cf25af5d58217caa89bcbf47b086",
+    "pages": 1
+  },
+  {
+    "template": "two-column",
+    "example": "zh",
+    "passed": true,
+    "sha256": "d862af06e8c16f2cdfc4ba33c90e90b0cff68ebfdc79bc089dd17c0622d40d3e",
+    "pages": 1
+  },
+  {
+    "template": "two-column",
+    "example": "en",
+    "passed": true,
+    "sha256": "98abae0ca7841757136b1c1005f7dd2aad76f2243b0299bde6b97482b49e825c",
+    "pages": 1
+  },
+  {
+    "template": "two-column",
+    "example": "styles",
+    "passed": true,
+    "sha256": "49c69644e31c5cca80d4ee8dd96c1800515f399f8ca5b384b4c3b0e40a327291",
+    "pages": 1
+  },
+  {
+    "template": "two-column",
+    "example": "quant",
+    "passed": true,
+    "sha256": "783fb5fbaa33508476eab0cd85dbc644239d0cf7976513c105fc9951891eb7cc",
+    "pages": 1
+  },
+  {
+    "template": "two-column",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "67b67b568716673f90b441cddd228311b996a38408a9af92b3114a626805f372",
+    "pages": 1
+  },
+  {
+    "template": "compact",
+    "example": "zh",
+    "passed": true,
+    "sha256": "54197403592efe34be3b162585d58d7e9e435101eb8b018ccd13c5d66bcef516",
+    "pages": 1
+  },
+  {
+    "template": "compact",
+    "example": "en",
+    "passed": true,
+    "sha256": "54333042af9eca2626d9ef8c66555cbd1c0b3f280539b525dec8b696534379fc",
+    "pages": 1
+  },
+  {
+    "template": "compact",
+    "example": "styles",
+    "passed": true,
+    "sha256": "3845c85edc3a492e819d2792e1d2a848fb02002f9a7bdedbb219d81dbddec7f8",
+    "pages": 1
+  },
+  {
+    "template": "compact",
+    "example": "quant",
+    "passed": true,
+    "sha256": "a45da2be84d70e3fbb6736f951afcca3e03e0bd1a35318db31857b73af6be3b3",
+    "pages": 1
+  },
+  {
+    "template": "compact",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "7bb7f7cc19990726b7309d5408a5b9237f51967aebe15ab58c4e5a565ee1cb49",
+    "pages": 1
+  },
+  {
+    "template": "modern",
+    "example": "zh",
+    "passed": true,
+    "sha256": "b91f4031e5d3899b03b82dc1314d5cfc25193df627d1bc8687c20203a3a8da09",
+    "pages": 1
+  },
+  {
+    "template": "modern",
+    "example": "en",
+    "passed": true,
+    "sha256": "2f67bd88e46b7489cd59063e779d3f1b3903eee364986e7b524925f189270b73",
+    "pages": 1
+  },
+  {
+    "template": "modern",
+    "example": "styles",
+    "passed": true,
+    "sha256": "b096fb63dd27cb20b24695008a75968a3186956f1ea9c4e86ebd7c02ab2c0e57",
+    "pages": 1
+  },
+  {
+    "template": "modern",
+    "example": "quant",
+    "passed": true,
+    "sha256": "b965a36ecd3103a5f90abc4c825251cc46532a4a8c3a076fd8fbb23d516cb364",
+    "pages": 1
+  },
+  {
+    "template": "modern",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "a1ab47b8ebda8ace3304ffacc2e10ec76ac214420a6cfed3a4678f97e369a7e5",
+    "pages": 1
+  },
+  {
+    "template": "investment-banking",
+    "example": "zh",
+    "passed": true,
+    "sha256": "2d0bcde516123d298cf9d166bfce56b71e60d083e311add1640eff5b9ff13564",
+    "pages": 1
+  },
+  {
+    "template": "investment-banking",
+    "example": "en",
+    "passed": true,
+    "sha256": "9d068b8f4c9406c234f475759437dc27c26960a338fc52758f3669c32caa6192",
+    "pages": 1
+  },
+  {
+    "template": "investment-banking",
+    "example": "styles",
+    "passed": true,
+    "sha256": "96d3526108cc5ecec454e0c5dcee4059f8360e0a4563d2d03fbe1624b464180c",
+    "pages": 1
+  },
+  {
+    "template": "investment-banking",
+    "example": "quant",
+    "passed": true,
+    "sha256": "b880a2147fae6e4952172e928c3883142c142aeb4ca15e96d864e3d22b78fc6e",
+    "pages": 1
+  },
+  {
+    "template": "investment-banking",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "da139778ef3d5efc90ab59e0243def30fdc85b5cc59ff9c780a7ccc6e626eedd",
+    "pages": 1
+  },
+  {
+    "template": "quant-research",
+    "example": "zh",
+    "passed": true,
+    "sha256": "cdfa0dc3ec1ea9502a3504442e8e8de4f5b418dcb1affe64401831b163f39a1b",
+    "pages": 1
+  },
+  {
+    "template": "quant-research",
+    "example": "en",
+    "passed": true,
+    "sha256": "2a1665ce1d6303a3032d7a352d7e0893641be8854d31f0a22408e3398fc77052",
+    "pages": 1
+  },
+  {
+    "template": "quant-research",
+    "example": "styles",
+    "passed": true,
+    "sha256": "26c62982a4a90999eeac3f80a15b13deb7bc9bdc77397cccf6c6c9584f37ffc3",
+    "pages": 1
+  },
+  {
+    "template": "quant-research",
+    "example": "quant",
+    "passed": true,
+    "sha256": "9cc400f38d65439c3a133faa75e7de3e00700c3519ec2fae865623f1ff6520ce",
+    "pages": 1
+  },
+  {
+    "template": "quant-research",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "a8cc66ab449772079e0dcd8a4679ac0f207102aa3545509e1db1aec2107dd300",
+    "pages": 1
+  },
+  {
+    "template": "quant-developer",
+    "example": "zh",
+    "passed": true,
+    "sha256": "514e0be9508e926e30429c27d663e9b6fef4eadfedbaa2e78638d706248c8682",
+    "pages": 1
+  },
+  {
+    "template": "quant-developer",
+    "example": "en",
+    "passed": true,
+    "sha256": "b078484e2f65377f1dd3bdf8fe1e4693324fbdc3b001d2f57328168879e27c55",
+    "pages": 1
+  },
+  {
+    "template": "quant-developer",
+    "example": "styles",
+    "passed": true,
+    "sha256": "ad68f277303031ebf2781ed3301bdfc352bfdbc3b7aea0e81fcfcf7efc8d4787",
+    "pages": 1
+  },
+  {
+    "template": "quant-developer",
+    "example": "quant",
+    "passed": true,
+    "sha256": "39f7294f61fded57a575d7f271912e9f4a8af92925cbe8fd2630b60db81a2e06",
+    "pages": 1
+  },
+  {
+    "template": "quant-developer",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "baf9b4b0f6431bc455c007a3a4a69e2ff6bf678de08c9437387f9b5fbcafc20d",
+    "pages": 1
+  },
+  {
+    "template": "asset-management",
+    "example": "zh",
+    "passed": true,
+    "sha256": "394f21e41af429bc7a3c320a2604b6a2fd51d1bb3df6e2fd2e018f55683aab60",
+    "pages": 1
+  },
+  {
+    "template": "asset-management",
+    "example": "en",
+    "passed": true,
+    "sha256": "fc45e9c61bf1d0f6d4e5ec6a32193aeff73a99a6fe3a37bfe3fd813a11b44776",
+    "pages": 1
+  },
+  {
+    "template": "asset-management",
+    "example": "styles",
+    "passed": true,
+    "sha256": "6e0bdfda4683d48bcf3f22dc834af87445c988b01a21263293c8ebad9a2c0450",
+    "pages": 1
+  },
+  {
+    "template": "asset-management",
+    "example": "quant",
+    "passed": true,
+    "sha256": "b9631b608dec51eaffc765a87787a6f34630574ce010526c91431325cd1c1f05",
+    "pages": 1
+  },
+  {
+    "template": "asset-management",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "4c95080b1b0983effa3ff94c715438f0d54d7b7980d19581c709454761463524",
+    "pages": 1
+  },
+  {
+    "template": "risk-analytics",
+    "example": "zh",
+    "passed": true,
+    "sha256": "0044b318ad9c31985f4b6b2653c55f26ea32fc7c9726a606ff0468e0d72b30e4",
+    "pages": 1
+  },
+  {
+    "template": "risk-analytics",
+    "example": "en",
+    "passed": true,
+    "sha256": "cf3686ff08ef3d78a37d71edc3ec5892b1a7d90ae5a65764ffed5ed87d1107f4",
+    "pages": 1
+  },
+  {
+    "template": "risk-analytics",
+    "example": "styles",
+    "passed": true,
+    "sha256": "e4dc1c315622c3f3940d5cebe61b82661a6a6a4cbe5eae1daed2a34414b8cda1",
+    "pages": 1
+  },
+  {
+    "template": "risk-analytics",
+    "example": "quant",
+    "passed": true,
+    "sha256": "d38ae026d35058cff6b23c3a269adec159752898327f9e03d2946ae76be4424b",
+    "pages": 1
+  },
+  {
+    "template": "risk-analytics",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "669fe7bb219343316157f03b9352b9fe64d3cd87af1516ec9c390e7855f2cba9",
+    "pages": 1
+  },
+  {
+    "template": "trading",
+    "example": "zh",
+    "passed": true,
+    "sha256": "f6eabd5ec1d621f16a63823b82ed2631faed95e8db05b35d5545a600c14336a0",
+    "pages": 1
+  },
+  {
+    "template": "trading",
+    "example": "en",
+    "passed": true,
+    "sha256": "79f7f2fca96a7701061fce31e0b816611d77c129bc84558076e34f0bc5c66d3d",
+    "pages": 1
+  },
+  {
+    "template": "trading",
+    "example": "styles",
+    "passed": true,
+    "sha256": "78d020d553a97169fd359735da3f6c98846c1e3ccc55c304f1728b33528341aa",
+    "pages": 1
+  },
+  {
+    "template": "trading",
+    "example": "quant",
+    "passed": true,
+    "sha256": "964b9eff022a2e9004a61dda30b2af1e8af38fc2fc3f7472b7a3d69b002281a4",
+    "pages": 1
+  },
+  {
+    "template": "trading",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "4070473977c920bb8ec1e83149949f534d03be1cbb90831b474a32c985d787e2",
+    "pages": 1
+  },
+  {
+    "template": "equity-research",
+    "example": "zh",
+    "passed": true,
+    "sha256": "d835bdb4a25ce61cb19695718e3629d117aeb7a2bb78a29e3b81ece908a83b52",
+    "pages": 1
+  },
+  {
+    "template": "equity-research",
+    "example": "en",
+    "passed": true,
+    "sha256": "f6ded4be49bb19e4e8b298dd911982a1141e7a9896864839ced227b570c5f125",
+    "pages": 1
+  },
+  {
+    "template": "equity-research",
+    "example": "styles",
+    "passed": true,
+    "sha256": "b2fdc04d6373a46c375254a48434146c686f70d4c893e0dd945da5d57f99f59b",
+    "pages": 1
+  },
+  {
+    "template": "equity-research",
+    "example": "quant",
+    "passed": true,
+    "sha256": "22c8c6ce49cc9ea3e541808897552e5b8872e5a393777400aed92e14d8191eaa",
+    "pages": 1
+  },
+  {
+    "template": "equity-research",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "aa0d79a79e362b5883e6acb0ba8ee756d5d116e470f672228348ba8b57d46cb2",
+    "pages": 1
+  },
+  {
+    "template": "private-equity",
+    "example": "zh",
+    "passed": true,
+    "sha256": "daed60030343139312b4f9371bedf2d9c75f62d9dff527c787fa3566ce36ae24",
+    "pages": 1
+  },
+  {
+    "template": "private-equity",
+    "example": "en",
+    "passed": true,
+    "sha256": "c8fc2fb555a8c96585f953104e22e12cee8385ade7cecedd7f1078b8f52f261f",
+    "pages": 1
+  },
+  {
+    "template": "private-equity",
+    "example": "styles",
+    "passed": true,
+    "sha256": "ebc5ebad7e716b56ceba0662b025fd1f64aa14625e9f7a23a451f746f364c508",
+    "pages": 1
+  },
+  {
+    "template": "private-equity",
+    "example": "quant",
+    "passed": true,
+    "sha256": "68ed8ff5fc678a0ffc1cf1a68068ba1d890ae90a0ace0d6dff49b084496f418c",
+    "pages": 1
+  },
+  {
+    "template": "private-equity",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "a3786609c29b3ef24c99e9a411ecd1410ade91bf73e9d67371f7a92a206fd671",
+    "pages": 1
+  },
+  {
+    "template": "academic",
+    "example": "zh",
+    "passed": true,
+    "sha256": "e91120cf57270219dc759b0291fc67c4e1bf9f083dde77dfc6546fdd7875a403",
+    "pages": 1
+  },
+  {
+    "template": "academic",
+    "example": "en",
+    "passed": true,
+    "sha256": "280df18b59cc351eea672db85901268704f0d63b4bf7b7f8de2d56041f7005a9",
+    "pages": 1
+  },
+  {
+    "template": "academic",
+    "example": "styles",
+    "passed": true,
+    "sha256": "dfe9990210457137b667490c2dc1c7938a31825f8d272aeb75cb424d6f0fe6cf",
+    "pages": 1
+  },
+  {
+    "template": "academic",
+    "example": "quant",
+    "passed": true,
+    "sha256": "c6760624aad07adab235ff018a1a654cec75ebdece823c312c0246f0dc9d2dd5",
+    "pages": 1
+  },
+  {
+    "template": "academic",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "3d73a61737485f95b1e46ed79069e6a096de1a55e009dc53f775bcaea6726471",
+    "pages": 1
+  },
+  {
+    "template": "research-engineer",
+    "example": "zh",
+    "passed": true,
+    "sha256": "35fc94eea3d24e345d949c3053faebb01400bb33d7f2c91f6414eb173bc58125",
+    "pages": 1
+  },
+  {
+    "template": "research-engineer",
+    "example": "en",
+    "passed": true,
+    "sha256": "0b5ef269ccb45012316c0f35b685101b0b3fca2a9d51bc4365040097b2970155",
+    "pages": 1
+  },
+  {
+    "template": "research-engineer",
+    "example": "styles",
+    "passed": true,
+    "sha256": "ac7fab3438e6bafa84ce6a314b0df03bb076a347dfb6f8e6e59bfbd38a048b8d",
+    "pages": 1
+  },
+  {
+    "template": "research-engineer",
+    "example": "quant",
+    "passed": true,
+    "sha256": "e20d9be90ffb85a11820f0ed85b4144ef1a9601ab0bbac4704a8dc8767afeed2",
+    "pages": 1
+  },
+  {
+    "template": "research-engineer",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "0cd4dc3e40475db81f68158df4e431f2a7688af38f1e0415d15e4e013876c8e5",
+    "pages": 1
+  },
+  {
+    "template": "graduate",
+    "example": "zh",
+    "passed": true,
+    "sha256": "b13fa80675f0e662099107d12c66f7ad04aac8c357b81238f17e493729b0b6a2",
+    "pages": 1
+  },
+  {
+    "template": "graduate",
+    "example": "en",
+    "passed": true,
+    "sha256": "e2de55bf3fe60afa50ae90d8ed7fed5a0795acbcdd798c41f21db696ae3e9a96",
+    "pages": 1
+  },
+  {
+    "template": "graduate",
+    "example": "styles",
+    "passed": true,
+    "sha256": "2dd931ff3fc45c52156ec79857bf53cc3b3c2c8144ebc72dfe53cb86744db421",
+    "pages": 1
+  },
+  {
+    "template": "graduate",
+    "example": "quant",
+    "passed": true,
+    "sha256": "d603b712c8a9039b7b329e757dec1e194e3308d19b64c2a89625bc6c35591eab",
+    "pages": 1
+  },
+  {
+    "template": "graduate",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "b0d584b87481ea985b131a09f74512673a67b3ee9cc39aef40719f4dc415349c",
+    "pages": 1
+  },
+  {
+    "template": "executive",
+    "example": "zh",
+    "passed": true,
+    "sha256": "06a241d00b12b1e203a19f54d25cdd31018d06665bb770a68740a5c756edb08f",
+    "pages": 1
+  },
+  {
+    "template": "executive",
+    "example": "en",
+    "passed": true,
+    "sha256": "6456c30e40f32895a153f89f5602ac436c8ec0946ea97fcffabfd9b3d799368c",
+    "pages": 1
+  },
+  {
+    "template": "executive",
+    "example": "styles",
+    "passed": true,
+    "sha256": "1abf6f73d4192e80863f081a2fb683abb62abf1905e6fb839edbecc170cebd60",
+    "pages": 1
+  },
+  {
+    "template": "executive",
+    "example": "quant",
+    "passed": true,
+    "sha256": "4d4ce46d996590c3ab7c61896395ae58c727535adddb4edb0af222156484b520",
+    "pages": 1
+  },
+  {
+    "template": "executive",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "b4b6023be2f0f3945d01d0cee8bbd2b85ce117b4cf90051f6a1b8e03b33857b2",
+    "pages": 1
+  },
+  {
+    "template": "consulting",
+    "example": "zh",
+    "passed": true,
+    "sha256": "3111bb5a38e08d6313152a3b51c03a4adab103a0021c34518bae91442d5c5461",
+    "pages": 1
+  },
+  {
+    "template": "consulting",
+    "example": "en",
+    "passed": true,
+    "sha256": "e9cbd1d57130659c4e4f3f6144f263f41821bfda024881ff8df70338cba0c615",
+    "pages": 1
+  },
+  {
+    "template": "consulting",
+    "example": "styles",
+    "passed": true,
+    "sha256": "435413752a7dea01db1a321eb19cb9b721a3747cbee4631210d2cbc8051ca028",
+    "pages": 1
+  },
+  {
+    "template": "consulting",
+    "example": "quant",
+    "passed": true,
+    "sha256": "ad66d436a25cfb4822e28451da40ff45e4eb4afda0033663fe1adb284e3c3693",
+    "pages": 1
+  },
+  {
+    "template": "consulting",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "947ddf544ec28198fe1ec951a4cbcef85bbe297b627bd9448bc59e8c59059c8c",
+    "pages": 1
+  },
+  {
+    "template": "engineering",
+    "example": "zh",
+    "passed": true,
+    "sha256": "5d02918284b6a50747db287cc81a2dce6f2159dc11ac93dd004728e1b3b68414",
+    "pages": 1
+  },
+  {
+    "template": "engineering",
+    "example": "en",
+    "passed": true,
+    "sha256": "9abc9ccc4eb14e149ed090d624b7ab9fa2bcf21d8eaa3b2d206f42c75c7bde3a",
+    "pages": 1
+  },
+  {
+    "template": "engineering",
+    "example": "styles",
+    "passed": true,
+    "sha256": "fa92bcd34e1e5682dcfe2c6d16210915fef7a8b447bf245c5ea5d978cb5408ae",
+    "pages": 1
+  },
+  {
+    "template": "engineering",
+    "example": "quant",
+    "passed": true,
+    "sha256": "8929eae879b75d2c53f440282107691b07001bdcf926b31e3ffb4c7f805af22a",
+    "pages": 1
+  },
+  {
+    "template": "engineering",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "bc49712008bea90558d4ec0503b719f535bf0f85ad588e6f446208939e2c7701",
+    "pages": 1
+  },
+  {
+    "template": "editorial",
+    "example": "zh",
+    "passed": true,
+    "sha256": "3a6a1d528e2ced9509f372b4cb1f2d30320870071609353401f583c75fc7fe78",
+    "pages": 1
+  },
+  {
+    "template": "editorial",
+    "example": "en",
+    "passed": true,
+    "sha256": "df423ab3b001be39764cd2faa43d2d84ec7533ff510ba58ae775f09c81ed08bc",
+    "pages": 1
+  },
+  {
+    "template": "editorial",
+    "example": "styles",
+    "passed": true,
+    "sha256": "1d72db91c9f38dffe6cabbce5ff2fd481ade524bce0a6bb49aacf2ceba1510f4",
+    "pages": 1
+  },
+  {
+    "template": "editorial",
+    "example": "quant",
+    "passed": true,
+    "sha256": "601ca8628827f79a30294fedc24f0bf0161787a7fab73e483314c22a37cf0374",
+    "pages": 1
+  },
+  {
+    "template": "editorial",
+    "example": "quant-zh",
+    "passed": true,
+    "sha256": "a946cc3bb370c39acf77d4fa7f48bcd503911fa482866d09df810b2d94b724ab",
+    "pages": 1
+  }
+]

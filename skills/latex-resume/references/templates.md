@@ -47,3 +47,7 @@
 新增 compact/modern 的研究与许可边界见仓库 `docs/TEMPLATE-RESEARCH-20261025.md`。compact 的单栏顺序已通过文本提取检查，但没有承诺任何招聘系统的 ATS 解析结果。
 
 新增15套为本项目基于已有MIT宏实现的主题，不是上游模板的逐像素移植。布局定义在 `assets/templates/collection.json`，源码生成器在仓库 `scripts/create-template-collection.py`。TeX与浏览器共用衬线字体文件；来源、哈希、GUST字体许可位于 `assets/serif-fonts/`。
+
+## 中英文示例
+
+所有 20 套排版均支持中文和英文。编辑器模板选择器默认使用中文缩略图，可切换为 English；这仅改变示例图片，不修改当前简历。切换排版始终保留正文语言与内容。中文量化虚构示例位于 `assets/templates/example-quant-zh.md`，英文示例为 `example-quant.md`。若工作区正文原本为英文，切换排版后仍为英文；请导入自己的中文 Markdown，或使用中文示例新建独立工作区。

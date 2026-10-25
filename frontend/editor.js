@@ -63,15 +63,17 @@ $('build-button').onclick=sync;$('pages').oninput=changed;$('zoom').onchange=sca
 $('font-size').onchange=()=>{applyPaperStyle();changed();};
 const financeIds=new Set(['investment-banking','quant-research','quant-developer','asset-management','risk-analytics','trading','equity-research','private-equity']);
 let templateFilter='all';
+let thumbnailLanguage='zh';
 function renderTemplates(){
  const shown=templates.filter(t=>templateFilter==='all'||(templateFilter==='finance')===financeIds.has(t.id));
  $('template-grid').replaceChildren(...shown.map(template=>templateCard(template,template.id===templateId,()=>{
   if(template.id!==templateId){templateId=template.id;renderTemplates();applyPaperStyle();changed();}
   $('template-dialog').close();
- })));
+ },thumbnailLanguage)));
  $('template-name').textContent=templates.find(t=>t.id===templateId)?.name||templateId;
  for(const id of ['all','finance','general'])$(`template-filter-${id}`).setAttribute('aria-pressed',String(id===templateFilter));
 }
+$('template-language').onchange=()=>{thumbnailLanguage=$('template-language').value;renderTemplates();};
 for(const id of ['all','finance','general'])$(`template-filter-${id}`).onclick=()=>{templateFilter=id;renderTemplates();};
 $('template-button').onclick=()=>{templateFilter=financeIds.has(templateId)?'finance':'all';renderTemplates();$('template-dialog').showModal();};$('template-close').onclick=()=>$('template-dialog').close();
 $('open-button').onclick=()=>$('file-input').click();

@@ -255,10 +255,13 @@ class PreviewTests(unittest.TestCase):
         image = assets_root / 'assets/templates/thumbnails/minimal.png'
         image.parent.mkdir(parents=True)
         image.write_bytes(b'public thumbnail')
+        image.with_name('minimal-en.png').write_bytes(b'English thumbnail')
         with patch.object(preview, 'SKILL', assets_root):
             status, headers, body = self.request(path='/assets/templates/thumbnails/minimal.png')
         self.assertEqual((status, body), (200, b'public thumbnail'))
         self.assertEqual(headers['Content-Type'], 'image/png')
+        with patch.object(preview, 'SKILL', assets_root):
+            self.assertEqual(self.request(path='/assets/templates/thumbnails/minimal-en.png')[2], b'English thumbnail')
         for path in ['/assets/templates/minimal.tex', '/assets/templates/thumbnails/unknown.png',
                      '/assets/templates/thumbnails/../minimal.tex', '/assets/templates/thumbnails/%2e%2e/minimal.tex',
                      '/assets/templates/thumbnails/minimal.png/extra', '/assets/templates/thumbnails/%6dinimal.png']:

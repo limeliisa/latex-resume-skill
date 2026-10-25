@@ -61,7 +61,12 @@ class TemplateTests(unittest.TestCase):
         for item in catalogue():
             for name in item['license_files']:
                 self.assertTrue((SCRIPTS.parent / 'assets/templates' / name).is_file())
-            self.assertTrue((SCRIPTS.parent / 'assets/templates/thumbnails' / item['thumbnail']).is_file())
+            self.assertEqual(set(item['thumbnails']), {'zh', 'en'})
+            self.assertEqual(item['thumbnail'], item['thumbnails']['zh'])
+            for language, filename in item['thumbnails'].items():
+                asset = SCRIPTS.parent / 'assets/templates/thumbnails' / filename
+                self.assertTrue(asset.is_file(), f"{item['id']} {language}")
+                self.assertEqual(asset.read_bytes()[:8], b'\x89PNG\r\n\x1a\n')
 
     def test_fractional_size_avatar_compiles_without_font_substitutions(self):
         # Centered minipages initialize CM math struts at the current body size.

@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SCRIPTS=ROOT/'skills/latex-resume/scripts'
 sys.path.insert(0,str(SCRIPTS))
 from templates import catalogue
-OUT=ROOT/'output/release-0.6.0'
+OUT=ROOT/'output/release-0.6.1'
 OUT.mkdir(parents=True,exist_ok=True)
 def build(job):
     item,lang=job
@@ -22,7 +22,7 @@ def build(job):
     report=json.loads((target/'verification.json').read_text())
     return {'template':item['id'],'example':lang,'passed':report['passed'],'sha256':report['pdf_sha256'],'pages':report['page_count']}
 selected=set(sys.argv[1:])
-jobs=[(t,lang) for t in catalogue() if not selected or t['id'] in selected for lang in ('zh','en','styles','quant')]
+jobs=[(t,lang) for t in catalogue() if not selected or t['id'] in selected for lang in ('zh','en','styles','quant','quant-zh')]
 with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
     previous=OUT/'validation.json'
     results=[r for r in json.loads(previous.read_text()) if r['template'] not in selected] if selected and previous.exists() else []
@@ -31,11 +31,12 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
 (OUT/'validation.json').write_text(json.dumps(results,indent=2)+'\n')
 if not all(x['passed'] for x in results):sys.exit(1)
 for item in catalogue():
-    language = 'quant' if item['id'] in {'investment-banking','quant-research','quant-developer','asset-management','risk-analytics','trading','equity-research','private-equity'} else 'zh'
-    with fitz.open(OUT/(item['id']+'-'+language)/'resume.pdf') as doc:
-        doc[0].get_pixmap(matrix=fitz.Matrix(320/doc[0].rect.width,320/doc[0].rect.width)).save(SCRIPTS.parent/'assets/templates/thumbnails'/(item['id']+'.png'))
+    finance = item['id'] in {'investment-banking','quant-research','quant-developer','asset-management','risk-analytics','trading','equity-research','private-equity'}
+    for language, example in [('zh','quant-zh' if finance else 'zh'),('en','quant' if finance else 'en')]:
+        with fitz.open(OUT/(item['id']+'-'+example)/'resume.pdf') as doc:
+            doc[0].get_pixmap(matrix=fitz.Matrix(320/doc[0].rect.width,320/doc[0].rect.width)).save(SCRIPTS.parent/'assets/templates/thumbnails'/item['thumbnails'][language])
 # Contact sheets retain text labels and render real PDF pages, 4 designs per page.
-for lang in ('zh','quant','styles'):
+for lang in ('quant-zh',):
     doc=fitz.open()
     for i,item in enumerate(catalogue()):
         if i%4==0:page=doc.new_page(width=840,height=1188)
