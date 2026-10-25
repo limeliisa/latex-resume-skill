@@ -1,0 +1,21 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[left=7mm,right=7mm,top=8mm,bottom=7mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{NotoSansSC-Regular.ttf}[Path=fonts/,BoldFont=NotoSansSC-Bold.ttf]
+\usepackage{xcolor,enumitem,hyperref}
+\hypersetup{colorlinks=true,urlcolor=linkblue}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\definecolor{linkblue}{HTML}{0099DD}
+\definecolor{body}{HTML}{606060}
+\definecolor{heading}{HTML}{333333}
+\newcommand{\name}[1]{{\centering\color{heading}\fontsize{16}{22}\selectfont\bfseries #1\par}}
+\newcommand{\contact}[1]{{\centering #1\par}\vspace{2pt}}
+\newcommand{\sectiontitle}[1]{\par\vspace{7pt}{\color{black}\fontsize{12}{14}\selectfont\bfseries #1\par}\vspace{4pt}{\color{black}\hrule height .3pt}\vspace{3.5pt}}
+\newcommand{\entry}[3]{\noindent\textbf{\textcolor{heading}{#1}}\quad #2\hfill #3\par}
+\setlist[itemize]{leftmargin=14pt,labelsep=5pt,topsep=3pt,itemsep=2pt,parsep=0pt,partopsep=0pt,label=\textbullet}
+\begin{document}
+\color{body}\fontsize{10.5}{13.5}\selectfont
+\input{content.tex}
+\end{document}

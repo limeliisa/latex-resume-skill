@@ -1,0 +1,24 @@
+{
+  "exact_text_match": true,
+  "expected_characters": 965,
+  "actual_characters": 965,
+  "differences": [],
+  "pdf_sha256": "1f602f68436fa5781eb5fb02f5b3fe061299402c1c049e4c1146ec4410a9ca87",
+  "expected_text_sha256": "1895555efef350198288c4495e6d3a51fd1895d39d701dd24da0af821be8153d",
+  "log_sha256": "c844f2c8db1ef9d28dba3092cd5ecb868e656f07bb4d4eb2076e2bae33734902",
+  "page_count": 1,
+  "expected_pages": 1,
+  "page_sizes": [
+    {
+      "page": 1,
+      "width_pt": 595.28,
+      "height_pt": 841.89
+    }
+  ],
+  "out_of_page_glyphs": [],
+  "font_and_overflow_warnings": [],
+  "log_checked": true,
+  "visual_check_required": false,
+  "visual_status": "PASS: inspected full page; no overlap or clipping",
+  "passed": true
+}
