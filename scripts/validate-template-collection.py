@@ -31,7 +31,8 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
 (OUT/'validation.json').write_text(json.dumps(results,indent=2)+'\n')
 if not all(x['passed'] for x in results):sys.exit(1)
 for item in catalogue():
-    with fitz.open(OUT/(item['id']+'-zh')/'resume.pdf') as doc:
+    language = 'quant' if item['id'] in {'investment-banking','quant-research','quant-developer','asset-management','risk-analytics','trading','equity-research','private-equity'} else 'zh'
+    with fitz.open(OUT/(item['id']+'-'+language)/'resume.pdf') as doc:
         doc[0].get_pixmap(matrix=fitz.Matrix(320/doc[0].rect.width,320/doc[0].rect.width)).save(SCRIPTS.parent/'assets/templates/thumbnails'/(item['id']+'.png'))
 # Contact sheets retain text labels and render real PDF pages, 4 designs per page.
 for lang in ('zh','quant','styles'):
