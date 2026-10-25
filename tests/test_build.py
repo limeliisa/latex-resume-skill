@@ -131,6 +131,25 @@ class MarkdownTests(unittest.TestCase):
                 if ext not in {'.png', '.jpg', '.jpeg', '.pdf'}:
                     raise ValueError(f'Unsupported avatar format: {ext}')
 
+    def test_avatar_is_staged_under_safe_generated_name(self):
+        import tempfile
+        from unittest.mock import patch
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            photo = root / 'profile %_#.png'
+            Image.new('RGB', (10, 10)).save(photo)
+            source = root / 'draft.md'
+            source.write_text(f'# Name\n![avatar:{photo.name}]\n## Work\n- Text\n')
+            output = root / 'build'
+            # Stop immediately before engine execution; exercise actual CLI staging.
+            with patch('sys.argv', ['build.py', '--source', str(source), '--output', str(output)]), patch.object(build, 'select_engine', return_value=('tectonic', None)):
+                with self.assertRaisesRegex(RuntimeError, 'No requested TeX engine'):
+                    build.main()
+            self.assertEqual((output / 'avatar.png').read_bytes(), photo.read_bytes())
+            self.assertIn(r'\resumeheader[avatar.png]', (output / 'resume.tex').read_text())
+            self.assertNotIn(photo.name, (output / 'resume.tex').read_text())
+
     def test_whitespace_bullets_only_are_ignored(self):
         self.assertTrue(verify.compare('中文 A\nB', '中文 • A B')['exact_text_match'])
         for actual in ['中文 A', '中 A B', '中文 A B extra', '中文 A-B']:

@@ -2,7 +2,7 @@
 
 把简历改稿、项目背景访谈、LaTeX 排版和 PDF 验证交给你的 agent。
 
-这是从实际简历制作流程中整理出的独立小项目：**先核实内容，再组织表达，最后用可编辑的 LaTeX 排版，逐页检查成品**。支持中文和英文，也支持用户提供 PDF / PNG / JPG 作为新模板的版式参考。
+这是从实际简历制作流程中整理出的独立小项目：**先核实内容，再组织表达，最后用可编辑的 LaTeX 排版，逐页检查成品**。支持中文和英文，也支持用户提供 PDF / PNG / JPG 作为新模板的版式参考，交付可以继续修改的 LaTeX 源码。
 
 仓库只包含虚构示例，**没有作者的真实简历、联系方式、项目经历或历史截图**。自带模板保留我们使用的 A4 单栏、灰色正文、深色重点、黑色分节线和蓝色链接，并提供基于 Tiptap 3.32.0 的可视化编辑器与可搜索的公司、技术及学校图标。图标的集合许可与品牌权利分别说明。
 
@@ -27,6 +27,32 @@
 
 把我的资料、证据、改稿和输出放在 private/ 或 output/ 中。不要提交或发布我的真实简历。生成后检查正文是否丢失、页数、文字边界、编译日志，并渲染所有页面逐页检查。交付 PDF、预览、可编辑源码、验证报告和仍需我补充的问题，明确自动检查与视觉检查分别完成了什么。
 ```
+
+## 上传图片，复刻成 LaTeX
+
+把 PNG / JPG 简历截图或 PDF 发送给 agent，并使用下面这段指令。这里的上传入口是 agent 对话；本地编辑器的「导入」接收 Markdown。
+
+```text
+使用 latex-resume skill，按我上传的简历图片复刻 LaTeX。
+保持原文和版式；看不清的文字标出位置并向我核对，不要猜数字或经历。
+先保存原图、逐页转录和测量，再用真正的文字、章节和布局宏重建；不要整图贴背景。
+交付可编辑的 main.tex、内容源码、所需字体与素材、可重复执行的构建命令、PDF 和逐页预览。
+独立检查内容完整性，并把最终页面与原图比较，说明字体替代和仍有差异的位置。
+```
+
+agent 按[图片复刻工作流](skills/latex-resume/references/reference-reconstruction.md)完成转录、测量、编译、校验和视觉比较。复杂参考可使用自定义 TeX；这类项目以 TeX 为源文件，不会强行导入只支持已登记模板的可视化编辑器。已知文字不清、字体缺失、截图裁切会写入差异说明。
+
+## 20 套模板
+
+- **金融量化（8）**：投行经典、量化研究、量化开发、资产管理、风险分析、交易策略、证券研究、私募投资。
+- **学术研究（2）**：学术履历、研究工程。
+- **通用工程（10）**：经典单栏、简洁单栏、彩色双栏、紧凑单栏、现代左对齐、应届毕业生、资深管理、咨询顾问、工程技术、编辑出版。
+
+金融系列包含 TeX Gyre Termes 英文衬线排版；中文使用 Noto Sans SC。模板在页眉对齐、栏目结构、经历排列、边距及留白上有差异，所有内容仍为可选取的真实文字。
+
+![20套模板总览](examples/templates/gallery-v0.6.0.png)
+
+[模板ID与选择说明](skills/latex-resume/references/templates.md) · [来源研究与许可](docs/TEMPLATE-RESEARCH-20261025.md)。量化示例为虚构研究经历，不含实盘收益承诺。
 
 ## 本地快速开始
 
@@ -62,9 +88,9 @@ Windows PowerShell 将 `python3` 换成 `py -3`，将 `.venv/bin/python` 换成 
 
 左侧是可直接编辑的简历页面，无需输入 Markdown 语法。选中文字后点击 **B** 加粗或点击 **🔗** 插入/编辑超链接；全文字号为 **8–18 pt**，选区字号为 **8–32 pt**，均支持 0.5 pt 步进。点击图标后可改 **8–48 pt** 的大小。新增章节、经历条目或要点，使用「＋ 添加内容」；粘贴保留文字，格式用工具栏调整。
 
-「切换模板」展示真实样例缩略图，可在经典单栏、简洁单栏和彩色双栏间切换。左侧跟随所选模板的 A4 纸张、页边距、字体、标题、经历排列及单双栏；两侧共用缩放比例，字号与图标按相同物理尺寸显示。双栏按相同章节分界。浏览器与 TeX 的断行算法仍有差异，多页边界和最终排版以右侧 PDF 为准。模板、全文字号与预期页数保存到工作区 `editor-settings.json`；Markdown 原稿保留内容、局部字号和图标大小，不包含上述全局设置。右上角可直接导出 PDF，「更多导出」提供 PNG 和 Markdown。PDF / PNG 只有当前内容和设置通过编译及校验后才启用；继续编辑会立即使旧下载过期并禁用。单页 PNG 直接下载，多页 PNG 打包为 ZIP。
+「切换模板」展示真实样例缩略图，可在 **20 套模板**间切换，覆盖金融量化、学术研究和通用工程。左侧跟随所选模板的 A4 纸张、页边距、字体、标题、经历排列及单双栏；两侧共用缩放比例，字号与图标按相同物理尺寸显示。双栏按相同章节分界。浏览器与 TeX 的断行算法仍有差异，多页边界和最终排版以右侧 PDF 为准。模板、全文字号与预期页数保存到工作区 `editor-settings.json`；Markdown 原稿保留内容、局部字号和图标大小，不包含上述全局设置。右上角可直接导出 PDF，「更多导出」提供 PNG 和 Markdown。PDF / PNG 只有当前内容和设置通过编译及校验后才启用；继续编辑会立即使旧下载过期并禁用。单页 PNG 直接下载，多页 PNG 打包为 ZIP。
 
-命令行也可以用 `build.py --template classic|minimal|two-column` 选择同一套模板。模板来源、适配范围和许可见 [模板说明](skills/latex-resume/references/templates.md)。支持个人头像预留：在页眉中声明 `![avatar:photo.jpg]` 或在命令行指定 `--avatar photo.jpg`（支持 JPG / PNG / PDF），模板将自适应切换为双栏精致排版（左侧姓名与联系信息，右侧证件形象照）；若未指定头像，则优雅平滑退回单栏居中，绝无多余空白。
+命令行也可以用 `build.py --template investment-banking`（全部20个ID见模板说明） 选择同一套模板。模板来源、适配范围和许可见 [模板说明](skills/latex-resume/references/templates.md)。支持个人头像预留：在页眉中声明 `![avatar:photo.jpg]` 或在命令行指定 `--avatar photo.jpg`（支持 JPG / PNG / PDF），模板将自适应切换为双栏精致排版（左侧姓名与联系信息，右侧证件形象照）；若未指定头像，则优雅平滑退回单栏居中，绝无多余空白。
 
 「插入图标」可按名称或 ID 搜索本地 28 个图标，例如 GitHub；点击后在光标所在位置插入 `![logo:github]`。图标仅作装饰，应与文字名称同用，不代表任职、技能或品牌授权。详见 [图标来源与使用边界](skills/latex-resume/references/logos.md)。
 
@@ -79,9 +105,9 @@ Windows PowerShell 将 `python3` 换成 `py -3`，将 `.venv/bin/python` 换成 
   --source private/resume.md --workspace private/editor-import
 ```
 
-`--source` 导入为工作区的 `resume.md`，不会直接覆盖原文件。已有不同草稿的工作区会拒绝冲突导入；省略 `--source` 可继续编辑该工作区草稿。「导入」先载入编辑器，随后按默认自动保存与排版流程处理。
+`--source` 导入为工作区的 `resume.md`，不会直接覆盖原文件。命令行导入时会一并复制所引用的头像到工作区，并规范引用，使后续编译和重启仍可找到头像。浏览器仅能导入选中的 Markdown，不能读取其同目录图片；带头像的外部原稿请用上述命令行导入。已有不同草稿的工作区会拒绝冲突导入；省略 `--source` 可继续编辑该工作区草稿。「导入」先载入编辑器，随后按默认自动保存与排版流程处理。
 
-草稿在编译前保存；语法错误或编译失败后仍可继续修正。正在保存或连接中断时，请导出 Markdown 保留当前内容。服务退出后重新运行同一工作区可读取已保存草稿和设置；Ctrl+C 停止服务。完整参数、保存和故障处理见 [编辑器说明](skills/latex-resume/references/editor.md)。
+草稿在编译前保存；语法错误或编译失败后仍可继续修正。重启后若原稿格式无法载入可视化编辑器，会显示保留完整原文的修复框；修正格式后点击「恢复可视化编辑」，也可重新导入或导出原稿。相同内容的重新编译不会覆盖上一份备份。正在保存或连接中断时，请导出 Markdown 保留当前内容。服务退出后重新运行同一工作区可读取已保存草稿和设置；Ctrl+C 停止服务。完整参数、保存和故障处理见 [编辑器说明](skills/latex-resume/references/editor.md)。
 
 维护前端时编辑 `frontend/editor.js`，然后运行 `npm ci`、`npm run build`、`npm test`。源码 ZIP 必须包含 `bundle.js`、`bundle.css`、完整 `licenses/` 与 notices，确保下载后运行无需 Node。设计与选型依据见 [实时编辑器研究](docs/LIVE-EDITOR-RESEARCH.md)和 [Tea 风格设计说明](docs/TEA-DESIGN.md)。
 
@@ -128,4 +154,4 @@ output/                    用户生成结果（Git 忽略）
 
 ## English
 
-An agent skill for evidence-based resume editing, project-background interviews, editable LaTeX typesetting, and PDF/image reference reconstruction. Includes fictional Chinese and English examples, three switchable LaTeX layouts with thumbnails, a visual rich-text editor with actual LaTeX PDF/page previews, adjustable text and logo sizes, bundled brand and university SVG marks, a local dependency bootstrapper, content/layout checks, and a required visual review loop. Read [SKILL.md](skills/latex-resume/SKILL.md), run `scripts/setup.py` from your workspace, then build a fictional example before working on private content.
+An agent skill for evidence-based resume editing, project-background interviews, editable LaTeX typesetting, and PDF/image reference reconstruction. Includes fictional Chinese and English examples, twenty switchable LaTeX layouts with thumbnails, a visual rich-text editor with actual LaTeX PDF/page previews, adjustable text and logo sizes, bundled brand and university SVG marks, a local dependency bootstrapper, content/layout checks, and a required visual review loop. Read [SKILL.md](skills/latex-resume/SKILL.md), run `scripts/setup.py` from your workspace, then build a fictional example before working on private content.

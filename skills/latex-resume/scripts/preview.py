@@ -9,6 +9,7 @@ import zipfile
 import mimetypes
 import math
 import os
+import re
 import signal
 from pathlib import Path
 import secrets
@@ -86,9 +87,31 @@ class EditorState:
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.draft = self.workspace / 'resume.md'
         if source:
-            incoming = Path(source).read_text(encoding='utf-8')
+            source_path = Path(source).resolve()
+            incoming = source_path.read_text(encoding='utf-8')
+            # Snapshots build from this workspace, not the imported file's folder.
+            # Bring a referenced header photo along with its Markdown draft.
+            avatar = re.search(r'^!\[avatar(?::([^\]]+)\]|\]\(([^)]+)\))\s*$', incoming, re.MULTILINE)
+            avatar_copy = None
+            if avatar:
+                reference = (avatar[1] or avatar[2]).strip()
+                photo = Path(reference)
+                if not photo.is_absolute():
+                    photo = source_path.parent / photo
+                if not photo.is_file():
+                    raise ValueError(f'Avatar image not found beside imported source: {reference}')
+                extension = photo.suffix.lower()
+                if extension not in {'.png', '.jpg', '.jpeg', '.pdf'}:
+                    raise ValueError('Unsupported avatar format; use PNG, JPG, or PDF')
+                if photo.stat().st_size > 15_000_000:
+                    raise ValueError('Avatar file exceeds maximum size limit (15 MB)')
+                target = self.workspace / ('avatar' + extension)
+                incoming = incoming[:avatar.start()] + f'![avatar:{target.name}]' + incoming[avatar.end():]
+                avatar_copy = photo, target
             if self.draft.exists() and self.draft.read_text(encoding='utf-8') != incoming:
                 raise ValueError('Workspace already has a different draft. Omit --source to resume it, or choose a new --workspace.')
+            if avatar_copy and avatar_copy[0].resolve() != avatar_copy[1].resolve():
+                shutil.copyfile(*avatar_copy)
             self.draft.write_bytes(incoming.encode('utf-8'))
         elif not self.draft.exists():
             shutil.copyfile(SKILL / 'assets/templates/example-zh.md', self.draft)
@@ -120,7 +143,7 @@ class EditorState:
         settings = {'pages': self.pages if pages is None else validate_pages(pages),
                     'font_size': self.font_size if font_size is None else validate_font_size(font_size),
                     'template_id': validate_template_id(self.template_id if template_id is None else template_id)}
-        if self.draft.exists():
+        if self.draft.exists() and self.draft.read_bytes() != source.encode('utf-8'):
             shutil.copyfile(self.draft, self.workspace / 'resume.previous.md')
         temporary = self.workspace / 'resume.md.tmp'
         temporary.write_bytes(source.encode('utf-8'))
@@ -229,6 +252,8 @@ class EditorHandler(BaseHTTPRequestHandler):
             self.serve_file(self.state.draft, 'resume.md')
         elif path in {'/', '/index.html', '/editor/styles.css', '/editor/bundle.js', '/editor/bundle.css', '/editor/resume.css'}:
             self.serve_file(SKILL / 'assets/editor' / ('index.html' if path == '/' else path.rsplit('/', 1)[-1]))
+        elif path in {'/assets/serif-fonts/texgyretermes-regular.otf', '/assets/serif-fonts/texgyretermes-bold.otf'}:
+            self.serve_file(SKILL / 'assets/serif-fonts' / path.rsplit('/', 1)[-1])
         elif path in {'/assets/fonts/NotoSansSC-Regular.ttf', '/assets/fonts/NotoSansSC-Bold.ttf'}:
             self.serve_file(SKILL / 'assets/fonts' / path.rsplit('/', 1)[-1])
         elif path.startswith('/assets/templates/thumbnails/'):

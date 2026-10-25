@@ -1,0 +1,8 @@
+{
+  "source": "https://mirrors.ctan.org/fonts/tex-gyre.zip",
+  "project": "https://ctan.org/pkg/tex-gyre",
+  "files": {
+    "texgyretermes-bold.otf": "2fb3e952065fa153c7e4e64e04b98b9d79225739b6025aa3f0f0782d299ff61e",
+    "texgyretermes-regular.otf": "cc3fe7c707b81428d23d54df3eadd9228a2bf6a4d43125d94df56f5f63134659"
+  }
+}

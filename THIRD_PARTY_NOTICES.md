@@ -18,3 +18,7 @@ The surrounding workbench styling and integration are independently implemented.
 ## Additional LaTeX layouts and university sources
 
 `minimal` and `two-column` adapt MIT-licensed sb2nov/resume and jankapunkt/latexcv. Their fixed sources, changes and full licenses are in `skills/latex-resume/assets/templates/THIRD_PARTY_NOTICES.md` and adjacent LICENSE files; generated deliveries retain the selected template notices. Fifteen university SVGs are bundled from pinned soulteary/china-university-icon sources. Full source hashes, transformation details, upstream CC0 collection license and attribution are preserved in `skills/latex-resume/assets/logos/schools/SOURCES.json` and `RIGHTS.md`. This does not grant school trademark rights or represent official endorsement. Optional additional local downloads remain Git-ignored; bundled school art is not covered by this project’s MIT license.
+
+## v0.6.0 finance and research collection
+
+The 15 additional designs are project-authored adaptations of our existing MIT macros, retaining sb2nov/resume and resume-chinese notices. No Awesome-CV, AltaCV or ModernCV classes or personal example content were copied. TeX Gyre Termes regular/bold are redistributed unmodified under the GUST Font License; see `skills/latex-resume/assets/serif-fonts/` (inside an installed skill: `assets/serif-fonts/`) for source hashes, original README, manifest and license. Fonts are not covered by this project’s MIT license.

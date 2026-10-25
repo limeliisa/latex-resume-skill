@@ -2,6 +2,8 @@
 % MIT, Sourabh Bajaj; complete notice: LICENSE.sb2nov.txt.
 % Adaptation: shared escaped Markdown macros, Noto CJK, A4 geometry, no custom content.
 % Common macro/font-loading lineage: zheyuye/resume-chinese (MIT), see LICENSE.txt.
+% Fractional body sizes also reach minipage math struts; allow scalable CM sizes.
+\RequirePackage{fix-cm}
 \documentclass[a4paper,10pt]{article}
 \usepackage{fontspec,xeCJK,xcolor,geometry,titlesec,enumitem,hyperref,graphicx}
 \setmainfont[Path=fonts/,Ligatures=NoCommon,Mapping=,BoldFont=NotoSansSC-Bold.ttf]{NotoSansSC-Regular.ttf}

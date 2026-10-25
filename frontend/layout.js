@@ -19,9 +19,15 @@ export function documentSections(doc) {
 export function logoDimensions(size,ratio=1){const r=Number.isFinite(ratio)&&ratio>0?ratio:1;const height=Math.min(size,size*8/3/r);return {width:height*r*TEX_PT,height:height*TEX_PT};}
 export function applyTemplate(host,layout,fontSize){
  if(!layout)throw new Error('模板排版参数缺失，请重启编辑服务后刷新。');
+ host.dataset.listAlign=layout.list_align||'justify';
+ host.dataset.fontFamily=layout.font_family||'sans';
+ host.dataset.entryStyle=layout.entry_style||'inline';
+ host.dataset.headerAlign=layout.header_align||'center';
+ host.dataset.sectionStyle=layout.section_style||'rule';
  const variables={
   'tex-pt':`${TEX_PT}px`,'body-size':`${fontSize*TEX_PT}px`,'body-line':`${fontSize*layout.line_ratio*TEX_PT}px`,
   'name-size':`${layout.name_size*TEX_PT}px`,'name-line':`${layout.name_line*TEX_PT}px`,
+  'section-size':`${(layout.section_size||12)*TEX_PT}px`,'section-line':`${(layout.section_line||16)*TEX_PT}px`,
   'section-before':`${layout.section_before*TEX_PT}px`,'section-after':`${layout.section_after*TEX_PT}px`,
   'entry-before':`${layout.entry_before*TEX_PT}px`,'body-color':layout.colors.bodygray,'strong-color':layout.colors.stronggray,'link-color':layout.colors.linkblue,
  };

@@ -69,3 +69,9 @@ Markdown 原稿保存正文、加粗、局部字号、图标大小。全局字�
 顶部「切换模板」打开缩略图面板：经典单栏、简洁单栏、彩色双栏。缩略图来自同一份虚构中文 Markdown 的真实 LaTeX PDF。选择后保留全部文字和字号，立即使旧导出过期，并自动按新模板重新编译。新的 PDF/PNG 只在新模板通过全文、页数与版面校验后开放。
 
 模板选择与字号/页数一起保存到 `editor-settings.json`，重启同一工作区可恢复；导出 Markdown 包含局部格式，不包含模板和全局设置。CLI 使用 `build.py --template minimal`（默认 `classic`）。已有旧工作区缺少模板字段时按 `classic` 读取。详见 [模板来源与适配](templates.md)。
+
+## 错误原稿恢复
+
+已保存的 Markdown 若有不闭合的粗体/字号等格式，重开编辑器会进入原稿修复区。原文仍完整保留并可导出；修正后点击「恢复可视化编辑」，也可导入另一份合法 Markdown。重复编译同一份草稿不会覆盖 `resume.previous.md`。
+
+带相对头像路径的原稿用 `preview.py --source /path/to/resume.md --workspace /path/to/new-workspace` 导入，头像会随原稿复制到工作区。网页文件选择器只接收 Markdown，不会读取原文件旁的图片。

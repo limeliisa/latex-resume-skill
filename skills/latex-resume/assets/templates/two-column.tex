@@ -2,6 +2,8 @@
 % MIT, Jan Kuster; complete notice: LICENSE.latexcv.txt.
 % Adaptation: sequential balanced columns, shared Markdown macros, Noto CJK; no photo/QR/TikZ assets.
 % Common macro/font-loading lineage: zheyuye/resume-chinese (MIT), see LICENSE.txt.
+% Fractional body sizes also reach minipage math struts; allow scalable CM sizes.
+\RequirePackage{fix-cm}
 \documentclass[a4paper,10pt]{article}
 \usepackage{fontspec,xeCJK,xcolor,geometry,titlesec,enumitem,hyperref,graphicx,multicol}
 \setmainfont[Path=fonts/,Ligatures=NoCommon,Mapping=,BoldFont=NotoSansSC-Bold.ttf]{NotoSansSC-Regular.ttf}
@@ -15,7 +17,7 @@
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
-\setlist[itemize]{topsep=0pt,itemsep=1.5pt,parsep=0pt,leftmargin=1.35em,label=\textbullet}
+\setlist[itemize]{before=\raggedright,topsep=0pt,itemsep=1.5pt,parsep=0pt,leftmargin=1.35em,label=\textbullet}
 \titleformat{\section}{\fontsize{12}{16}\selectfont\bfseries\color{stronggray}}{}{0em}{}[{\color{stronggray}\titlerule[0.5pt]}]
 \titlespacing*{\section}{0pt}{4.5pt}{3.5pt}
 \let\originaltextbf\textbf

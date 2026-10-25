@@ -192,7 +192,7 @@ class PreviewTests(unittest.TestCase):
     def test_template_catalogue_and_persisted_selection_preserve_source(self):
         session = json.loads(self.request()[2])
         self.assertEqual(session['template_id'], 'classic')
-        self.assertEqual({item['id'] for item in session['templates']}, {'classic', 'minimal', 'two-column'})
+        self.assertEqual({item['id'] for item in session['templates']}, {item['id'] for item in preview.catalogue()})
         source = '# My own draft\n\n- Keep this text'
         status, _, _ = self.request('POST', '/api/save', {'source': source, 'revision': 1, 'template_id': 'minimal'})
         self.assertEqual(status, 200)
@@ -303,6 +303,15 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(result['revision'], 7)
         self.assertIn('bad syntax', result['log'])
         self.assertEqual(self.state.draft.read_text(encoding='utf-8'), '# invalid **')
+        self.assertEqual((self.workspace / 'resume.previous.md').read_text(encoding='utf-8'), previous)
+
+    def test_recompiling_same_failed_draft_preserves_recovery_backup(self):
+        previous = self.state.draft.read_text(encoding='utf-8')
+        failure = subprocess.CompletedProcess([], 1, 'bad syntax', '')
+        with patch.object(preview, 'run_compile', return_value=failure):
+            self.state.compile('# invalid **', 1, 1)
+            resumed = preview.EditorState(self.workspace)
+            resumed.compile(resumed.draft.read_text(encoding='utf-8'), 1, 0)
         self.assertEqual((self.workspace / 'resume.previous.md').read_text(encoding='utf-8'), previous)
 
     def test_verified_compile_returns_only_matching_build_artifacts(self):
@@ -423,6 +432,40 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.state.draft.read_text(encoding='utf-8'), '# persisted draft')
         incoming.write_text('# persisted draft')
         self.assertEqual(preview.EditorState(self.workspace, incoming).draft.read_text(encoding='utf-8'), '# persisted draft')
+
+    def test_import_preserves_relative_avatar_across_snapshots_and_resume(self):
+        incoming = Path(self.temp.name) / 'incoming'
+        incoming.mkdir()
+        photo = incoming / 'my photo_1.png'
+        photo.write_bytes(b'photo fixture')
+        source = incoming / 'resume.md'
+        source.write_text('# Name\n![avatar](my photo_1.png)\n## Work\n- Content\n')
+        workspace = Path(self.temp.name) / 'photo-editor'
+        state = preview.EditorState(workspace, source)
+        self.assertEqual((workspace / 'avatar.png').read_bytes(), photo.read_bytes())
+        self.assertIn('![avatar:avatar.png]', state.draft.read_text())
+        def compile_snapshot(command):
+            snapshot = Path(command[command.index('--source') + 1])
+            self.assertIn('![avatar:avatar.png]', snapshot.read_text())
+            self.assertTrue((snapshot.parent.parent / 'avatar.png').is_file())
+            return subprocess.CompletedProcess(command, 1, '', 'fixture failure')
+        with patch.object(preview, 'run_compile', side_effect=compile_snapshot):
+            state.compile(state.draft.read_text(), 1, 0)
+        self.assertEqual(preview.EditorState(workspace, source).draft.read_text(), state.draft.read_text())
+        self.assertEqual(preview.EditorState(workspace).draft.read_text(), state.draft.read_text())
+
+    def test_conflicting_photo_import_does_not_replace_existing_asset(self):
+        workspace = Path(self.temp.name) / 'photo-conflict'
+        workspace.mkdir()
+        (workspace / 'resume.md').write_text('# Existing\n')
+        (workspace / 'avatar.png').write_bytes(b'existing photo')
+        photo = Path(self.temp.name) / 'photo.png'
+        photo.write_bytes(b'incoming photo')
+        source = Path(self.temp.name) / 'incoming.md'
+        source.write_text('# Incoming\n![avatar:photo.png]\n')
+        with self.assertRaisesRegex(ValueError, 'different draft'):
+            preview.EditorState(workspace, source)
+        self.assertEqual((workspace / 'avatar.png').read_bytes(), b'existing photo')
 
 
 if __name__ == '__main__':

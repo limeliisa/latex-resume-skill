@@ -5,6 +5,18 @@ import { currentArtifact, validSettings } from './state.js';
 const $ = id => document.getElementById(id);
 let editor, token='', value='', revision=0, saved=-1, rendered=-1, busy=false, last=null, timer, ticker, started=0, logos=[], templates=[], templateId='classic', sourceName='resume.md';
 function error(message, log='') { $('error-box').hidden=false; $('error-message').textContent=message; $('error-log').textContent=log; }
+const richControls=['bold-button','undo-button','redo-button','link-button','logo-toggle','selection-size','add-block'];
+function mountEditor(source) {
+ if(editor)editor.setMarkdown(source);
+ else editor=createResumeEditor({element:$('editor-host'),source,logos,onChange:next=>{if(next===value)return;value=next;changed();},onSelection:selection,onError:message=>error('内容暂时无法保存，请检查提示。',message)});
+ $('source-recovery').hidden=true;$('editor-host').hidden=false;
+ for(const id of richControls)$(id).disabled=false;
+}
+function recoverSource(source,message) {
+ $('editor-host').hidden=true;$('source-recovery').hidden=false;
+ $('recovery-source').value=source;$('recovery-reason').textContent=message;
+ for(const id of richControls)$(id).disabled=true;
+}
 function current() { return currentArtifact({revision,rendered,busy,last,templateId}); }
 function status() {
  $('save-state').textContent=saved===revision?'已保存':'正在保存…';
@@ -48,7 +60,9 @@ $('font-size').onchange=()=>{applyPaperStyle();changed();};
 function renderTemplates(){const fragment=document.createDocumentFragment();templates.forEach(template=>{const card=document.createElement('button'),img=document.createElement('img'),name=document.createElement('strong'),description=document.createElement('span'),badge=document.createElement('span');card.className='template-card';card.type='button';card.setAttribute('aria-pressed',String(template.id===templateId));img.src='/assets/templates/thumbnails/'+encodeURIComponent(template.thumbnail);img.alt=template.name+'模板缩略图';name.textContent=template.name;description.textContent=template.description;badge.textContent=template.id===templateId?'正在使用':'使用模板';badge.className='template-badge';card.append(img,name,description,badge);card.onclick=()=>{if(template.id!==templateId){templateId=template.id;renderTemplates();applyPaperStyle();changed();}$('template-dialog').close();};fragment.append(card);});$('template-grid').replaceChildren(fragment);$('template-name').textContent=templates.find(t=>t.id===templateId)?.name||templateId;}
 $('template-button').onclick=()=>$('template-dialog').showModal();$('template-close').onclick=()=>$('template-dialog').close();
 $('open-button').onclick=()=>$('file-input').click();
-$('file-input').onchange=async event=>{const file=event.target.files[0];if(!file||!editor)return;try{if(file.size>200000)throw new Error('文件超过 200 KB，请精简后导入。');const text=await file.text();editor.setMarkdown(text);value=text;sourceName=file.name;changed();}catch(e){error('无法导入这份文件，当前内容已保留。',e.message);}event.target.value='';};
+$('file-input').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>200000)throw new Error('文件超过 200 KB，请精简后导入。');const text=await file.text();mountEditor(text);value=text;sourceName=file.name;applyPaperStyle();changed();}catch(e){error('无法导入这份文件，当前内容已保留。',e.message);}event.target.value='';};
+$('recovery-source').oninput=()=>{value=$('recovery-source').value;changed();};
+$('retry-editor').onclick=()=>{try{mountEditor(value);applyPaperStyle();changed();}catch(e){$('recovery-reason').textContent=e.message;}};
 function renderLogos(){const query=$('logo-search').value.toLowerCase(),kind=$('logo-category').value,fragment=document.createDocumentFragment();const found=logos.filter(x=>{if(kind==='school')return x.category==='school'||x.storage==='schools';if(kind==='custom')return x.storage==='custom'||x.custom;if(kind==='brand')return (x.category!=='school'&&x.storage!=='schools'&&x.storage!=='custom'&&!x.custom);return true;}).filter(x=>`${x.id} ${x.name} ${(x.aliases||[]).join(' ')}`.toLowerCase().includes(query));found.forEach(logo=>{const b=document.createElement('button'),img=document.createElement('img'),label=document.createElement('span');img.src='/assets/logos/'+encodeURIComponent(logo.file);img.alt='';label.textContent=logo.name;b.append(img,label);b.onclick=()=>command(()=>{editor.insertLogo(logo.id,Number($('insert-logo-size').value));$('logo-dialog').close();});fragment.append(b);});$('logo-list').replaceChildren(fragment);$('logo-empty').hidden=found.length>0;}
 $('logo-search').oninput=renderLogos;$('logo-category').onchange=renderLogos;
 $('logo-toggle').onclick=()=>{$('logo-dialog').showModal();$('logo-search').focus();};$('logo-close').onclick=()=>$('logo-dialog').close();
@@ -68,8 +82,8 @@ function selection(info){$('bold-button').setAttribute('aria-pressed',String(!!i
 (async()=>{try{const response=await fetch('/api/session');if(!response.ok)throw new Error('无法连接本机编辑服务');const session=await response.json();token=session.token;value=session.source;sourceName=session.source_name;logos=session.logos||[];templates=session.templates||[];templateId=session.template_id||'classic';saved=revision;$('download-source').disabled=false;
  if(!templates.some(t=>t.id===templateId))throw new Error('模板目录不匹配，请重启编辑服务。');
  $('pages').value=session.default_pages||1;$('font-size').value=session.font_size||10.5;
- editor=createResumeEditor({element:$('editor-host'),source:value,logos,onChange:next=>{if(next===value)return;value=next;changed();},onSelection:selection,onError:message=>error('内容暂时无法保存，请检查提示。',message)});
- for(const id of ['open-button','bold-button','undo-button','redo-button','link-button','template-button','logo-toggle','selection-size','add-block','font-size'])$(id).disabled=false;
+ try{mountEditor(value);}catch(e){recoverSource(value,e.message);}
+ for(const id of ['open-button','template-button','font-size'])$(id).disabled=false;
  renderTemplates();renderLogos();applyPaperStyle();
  const sizing=new ResizeObserver(scale);sizing.observe($('editor-host'));sizing.observe($('preview-host').parentElement);
  document.fonts.ready.then(scale);status();sync();

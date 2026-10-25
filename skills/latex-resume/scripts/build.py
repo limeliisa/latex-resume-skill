@@ -235,7 +235,7 @@ def convert(source, font_size=10.5, template_id='classic', avatar=None):
     template = (ROOT / 'assets/templates' / selected_template['filename']).read_text(encoding='utf-8')
     if template_id == 'two-column':
         first_section = next((i for i, line in enumerate(body) if line.startswith(r'\section{')), len(body))
-        if first_section < len(body):
+        if first_section < len(body) and len(section_weights) > 1:
             split = column_split(section_weights)
             if split is not None:
                 body.insert(section_starts[split], r'\columnbreak')
@@ -279,7 +279,7 @@ def main():
     parser.add_argument('--engine', choices=['auto', 'tectonic', 'xelatex'], default='auto')
     parser.add_argument('--pages', type=int, default=1)
     parser.add_argument('--font-size', type=float, default=10.5)
-    from templates import catalogue
+    from templates import catalogue, get_template
     parser.add_argument('--template', choices=[item['id'] for item in catalogue()], default='classic')
     parser.add_argument('--avatar', type=Path, default=None, help='Path to personal avatar image')
     parser.add_argument('--only-cached', action='store_true', help='Use only cached Tectonic resources')
@@ -325,11 +325,11 @@ def main():
                     raise ValueError('Avatar image or PDF is empty')
         except Exception as exc:
             raise ValueError(f'Invalid or unreadable avatar image: {exc}') from exc
-        dest_avatar = out / avatar_src.name
+        # Keep user filenames out of TeX syntax and generated artifact names.
+        dest_avatar = out / ('avatar' + ext)
         if avatar_src.resolve() != dest_avatar.resolve():
             shutil.copyfile(avatar_src, dest_avatar)
-        if avatar_ref != avatar_src.name:
-            tex = tex.replace(f'[{avatar_ref}]', f'[{avatar_src.name}]')
+        tex = tex.replace(f'[{avatar_ref}]', f'[{dest_avatar.name}]')
     (out / 'resume.tex').write_text(tex, encoding='utf-8')
     (out / 'expected-text.txt').write_text(expected, encoding='utf-8')
     fonts = ROOT / 'assets/fonts'
@@ -337,8 +337,8 @@ def main():
         if not (fonts / name).is_file():
             raise RuntimeError('Missing fonts; run setup first: ' + str(fonts / name))
     shutil.copytree(fonts, out / 'fonts', dirs_exist_ok=True)
-    license_name = {'classic': 'LICENSE.txt', 'minimal': 'LICENSE.sb2nov.txt', 'two-column': 'LICENSE.latexcv.txt'}[args.template]
-    license_paths = ['LICENSE.txt'] if args.template == 'classic' else ['LICENSE.txt', license_name]
+    shutil.copytree(ROOT / 'assets/serif-fonts', out / 'fonts', dirs_exist_ok=True)
+    license_paths = get_template(args.template)['license_files']
     (out / 'TEMPLATE-LICENSE.txt').write_text('\n\n'.join((ROOT / 'assets/templates' / name).read_text(encoding='utf-8') for name in license_paths), encoding='utf-8')
     from logos import prepare
     prepare(re.findall(r'\\resumeicon(?:\[[0-9.]+\])?\{([a-z0-9-]+)\}', tex), out)

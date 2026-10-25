@@ -1,6 +1,8 @@
 % Single-column template lineage: zheyuye/resume-chinese (MIT, Zheyu Ye 2021).
 % Preserved notice: template LICENSE.txt; built output TEMPLATE-LICENSE.txt.
 % Portable single-column resume; all generated content is escaped.
+% Fractional body sizes also reach minipage math struts; allow scalable CM sizes.
+\RequirePackage{fix-cm}
 \documentclass[a4paper,10pt]{article}
 \usepackage{fontspec,xeCJK,xcolor,geometry,titlesec,enumitem,hyperref,graphicx}
 \setmainfont[Path=fonts/,Ligatures=NoCommon,Mapping=,BoldFont=NotoSansSC-Bold.ttf]{NotoSansSC-Regular.ttf}
@@ -14,7 +16,7 @@
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
-\setlist[itemize]{topsep=0pt,itemsep=1.5pt,parsep=0pt,leftmargin=1.35em,label=\textbullet}
+\setlist[itemize]{before=\raggedright,topsep=0pt,itemsep=1.5pt,parsep=0pt,leftmargin=1.35em,label=\textbullet}
 \titleformat{\section}{\fontsize{12}{16}\selectfont\bfseries\color{black}}{}{0em}{}[{\color{black}\titlerule[0.5pt]}]
 \titlespacing*{\section}{0pt}{4.5pt}{3.5pt}
 \let\originaltextbf\textbf
