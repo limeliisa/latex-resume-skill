@@ -65,3 +65,7 @@ When compacting a resume, first remove authorized repetition, then tune local wr
 Return clickable paths to the PDF, page previews, authoritative content, editable layout/TeX, and any needed assets or build instructions. Identify which source to edit for content versus style. Retain a concise private change record with factual sources and limitations, language synchronization status, page count, content/log checks, and visual-review result. Hashes can bind a verification record to exact source and PDF bytes when useful.
 
 State separately what was verified mechanically, what was visually inspected, and what facts still await user input. Do not claim visual completion when no image viewer was available. Local drafting does not authorize a website deployment, public upload, or distribution of a person's resume; perform publication only on an explicit request.
+
+## Related reading
+
+- [Migration source notes (2026-10-18)](../../../docs/migration-source-notes-20261018.md): where the content-authority, no-hand-edited-TeX, and publish-then-verify rules came from, plus the platform-export comparison and template selection that preceded this reference.
