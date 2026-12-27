@@ -9,6 +9,9 @@ use tauri_plugin_opener::OpenerExt;
 
 use latex_resume_core::ats::{AtsMatchReport, analyze_ats_match};
 use latex_resume_core::build::EngineChoice;
+use latex_resume_core::import::{
+    ImportResumeRequest, ImportResumeResult, import_resume_into_library,
+};
 use latex_resume_core::library::{
     CreateResumeRequest, DiffResult, DocPreview, LibraryDoc, ResumeDetail, ResumeMeta,
     SaveResumeRequest, SnapshotMeta, UpdateDocMetaRequest, UpdateResumeMetaRequest,
@@ -638,6 +641,15 @@ fn open_library_directory(
 }
 
 #[tauri::command]
+fn import_library_resume(
+    state: State<'_, AppState>,
+    req: ImportResumeRequest,
+) -> Result<ImportResumeResult, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    import_resume_into_library(&rt.library_root, &rt.skill_dir, req)
+}
+
+#[tauri::command]
 fn analyze_resume_ats(source: String, jd: String, top_k: Option<usize>) -> AtsMatchReport {
     analyze_ats_match(&source, &jd, top_k)
 }
@@ -678,6 +690,7 @@ pub fn run() {
             list_library_resumes,
             open_library_resume,
             create_library_resume,
+            import_library_resume,
             duplicate_library_resume,
             update_library_resume_meta,
             save_library_resume,

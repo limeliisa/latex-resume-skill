@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { History, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { FileUp, FolderOpen, History, Plus, RotateCcw, Search, X } from 'lucide-react';
 import {
   desktopApi,
   isTauriRuntime,
   type DiffResult,
   type DocPreview,
+  type ImportResumeRequest,
   type LogoApiItem,
   type ResumeMeta,
   type TemplateApiItem,
@@ -663,6 +665,7 @@ export function QuickSwitcherModal({
   activeResumeId,
   onSelectResume,
   onNewResume,
+  onImportResume,
   onSnapshot,
   onClose,
 }: {
@@ -670,6 +673,7 @@ export function QuickSwitcherModal({
   activeResumeId: string | null;
   onSelectResume: (id: string) => void;
   onNewResume: () => void;
+  onImportResume: () => void;
   onSnapshot: () => void;
   onClose: () => void;
 }) {
@@ -765,6 +769,15 @@ export function QuickSwitcherModal({
             </button>
             <button
               className="btn"
+              onClick={() => {
+                onClose();
+                onImportResume();
+              }}
+            >
+              <FileUp size={13} /> 导入简历
+            </button>
+            <button
+              className="btn"
               disabled={!activeResumeId}
               onClick={() => {
                 onClose();
@@ -775,6 +788,217 @@ export function QuickSwitcherModal({
             </button>
           </div>
           <span className="kbd-hint">↑↓ 选择 · Enter 打开 · Esc 关闭</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ImportResumeModal({
+  templates,
+  onClose,
+  onImport,
+}: {
+  templates: TemplateApiItem[];
+  onClose: () => void;
+  onImport: (req: ImportResumeRequest) => Promise<string | null>;
+}) {
+  const [sourcePath, setSourcePath] = useState('');
+  const [title, setTitle] = useState('');
+  const [role, setRole] = useState('');
+  const [company, setCompany] = useState('');
+  const [tagsRaw, setTagsRaw] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const [paper, setPaper] = useState('');
+  const [archiveOriginal, setArchiveOriginal] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const pickFile = async () => {
+    if (!isTauriRuntime()) return;
+    const picked = await openDialog({
+      multiple: false,
+      filters: [{ name: '已有简历 (.md / .pdf / .txt)', extensions: ['md', 'markdown', 'pdf', 'txt'] }],
+    });
+    if (picked && !Array.isArray(picked)) {
+      setSourcePath(picked);
+      setErrorMsg(null);
+    }
+  };
+
+  const pickFolder = async () => {
+    if (!isTauriRuntime()) return;
+    const picked = await openDialog({ directory: true, multiple: false });
+    if (picked && !Array.isArray(picked)) {
+      setSourcePath(picked);
+      setErrorMsg(null);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!sourcePath.trim() || submitting) return;
+    setSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const err = await onImport({
+        source_path: sourcePath.trim(),
+        title: title.trim() || null,
+        target_role: role.trim(),
+        company: company.trim(),
+        tags: parseTagInput(tagsRaw),
+        template_id: templateId || null,
+        paper: paper || null,
+        archive_original: archiveOriginal,
+      });
+      if (err) {
+        setErrorMsg(err);
+      } else {
+        onClose();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card narrow" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3>导入已有简历 / PDF / 旧工作区</h3>
+          <button className="btn ghost icon-only" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <div className="modal-body">
+          <div className="form-grid">
+            <div className="form-field full">
+              <label>选择导入来源 *</label>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button className="btn" style={{ flex: 1 }} onClick={() => void pickFile()}>
+                  <FileUp size={13} /> 选择 .md / .pdf / .txt 文件
+                </button>
+                <button className="btn" style={{ flex: 1 }} onClick={() => void pickFolder()}>
+                  <FolderOpen size={13} /> 选择旧版工作区目录
+                </button>
+              </div>
+              <input
+                className="input"
+                style={{ marginTop: 6 }}
+                placeholder="已选路径（或手动粘贴本机绝对路径）"
+                value={sourcePath}
+                onChange={(e) => setSourcePath(e.target.value)}
+              />
+            </div>
+
+            <div className="form-field full">
+              <label>自定义简历名称（留空则自动从标题或文件名识别）</label>
+              <input
+                className="input"
+                placeholder="例如：旧版简历迁移 · 2026"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+
+            <div className="form-field">
+              <label>目标岗位（可选）</label>
+              <input
+                className="input"
+                placeholder="Senior Software Engineer"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>目标公司（可选）</label>
+              <input
+                className="input"
+                placeholder="可选"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+              />
+            </div>
+
+            <div className="form-field">
+              <label>目标模板</label>
+              <select
+                className="select"
+                value={templateId}
+                onChange={(e) => setTemplateId(e.target.value)}
+              >
+                <option value="">自动（保留旧工作区设置或经典单栏）</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.id})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-field">
+              <label>纸张尺寸</label>
+              <select className="select" value={paper} onChange={(e) => setPaper(e.target.value)}>
+                <option value="">自动（保留旧设置或 A4）</option>
+                <option value="a4">A4</option>
+                <option value="letter">US Letter</option>
+              </select>
+            </div>
+
+            <div className="form-field full">
+              <label>标签（逗号分隔）</label>
+              <input
+                className="input"
+                placeholder="migrated, 原始简历"
+                value={tagsRaw}
+                onChange={(e) => setTagsRaw(e.target.value)}
+              />
+            </div>
+
+            <div className="form-field full">
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  cursor: 'pointer',
+                  fontWeight: 400,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={archiveOriginal}
+                  onChange={(e) => setArchiveOriginal(e.target.checked)}
+                />
+                导入 PDF 时自动将原文件归档至「资料中心」并与新简历关联
+              </label>
+            </div>
+
+            {errorMsg && (
+              <div
+                className="form-field full"
+                style={{
+                  background: 'var(--danger-soft)',
+                  color: 'var(--danger)',
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: 12,
+                }}
+              >
+                {errorMsg}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="modal-foot">
+          <button className="btn" onClick={onClose}>
+            取消
+          </button>
+          <button
+            className="btn primary"
+            disabled={!sourcePath.trim() || submitting}
+            onClick={() => void handleSubmit()}
+          >
+            {submitting ? '正在导入...' : '开始导入'}
+          </button>
         </div>
       </div>
     </div>
