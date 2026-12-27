@@ -19,6 +19,9 @@ use latex_resume::verify::{compare_text, scan_tex_log_warnings, verify_pdf};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
 }
 
 fn skill_dir() -> PathBuf {

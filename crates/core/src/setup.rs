@@ -80,17 +80,43 @@ fn download_verified(asset: &DownloadAsset, dest: &Path) -> Result<PathBuf, Stri
     }
     eprintln!("Downloading {}", asset.url);
     let agent = build_http_agent(180);
-    let mut response = agent
-        .get(&asset.url)
-        .header("User-Agent", "latex-resume-skill/0.7")
-        .call()
-        .map_err(|e| format!("Download failed ({}): {e}", asset.url))?;
     let mut data = Vec::new();
-    response
-        .body_mut()
-        .as_reader()
-        .read_to_end(&mut data)
-        .map_err(|e| format!("Failed reading download body: {e}"))?;
+    let max_attempts = 4usize;
+    let mut last_err = String::new();
+    for attempt in 1..=max_attempts {
+        match agent
+            .get(&asset.url)
+            .header("User-Agent", "latex-resume-skill/0.8")
+            .call()
+        {
+            Ok(mut response) => {
+                data.clear();
+                match response.body_mut().as_reader().read_to_end(&mut data) {
+                    Ok(_) => {
+                        last_err.clear();
+                        break;
+                    }
+                    Err(e) => {
+                        last_err = format!("Failed reading download body ({}): {e}", asset.url);
+                    }
+                }
+            }
+            Err(e) => {
+                last_err = format!("Download failed ({}): {e}", asset.url);
+            }
+        }
+        if attempt < max_attempts {
+            let backoff = std::time::Duration::from_secs(1u64 << (attempt - 1));
+            eprintln!(
+                "Retry {attempt}/{max_attempts} after {}s: {last_err}",
+                backoff.as_secs()
+            );
+            std::thread::sleep(backoff);
+        }
+    }
+    if !last_err.is_empty() {
+        return Err(last_err);
+    }
 
     if sha256_hex(&data) != asset.sha256 {
         return Err(format!(
@@ -100,7 +126,13 @@ fn download_verified(asset: &DownloadAsset, dest: &Path) -> Result<PathBuf, Stri
     }
     let tmp = dest.with_extension("part");
     fs::write(&tmp, &data).map_err(|e| format!("Failed writing download temp file: {e}"))?;
-    fs::rename(&tmp, dest).map_err(|e| format!("Failed moving downloaded file: {e}"))?;
+    if fs::rename(&tmp, dest).is_err() {
+        let _ = fs::remove_file(dest);
+        fs::rename(&tmp, dest).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            format!("Failed moving downloaded file: {e}")
+        })?;
+    }
     Ok(dest.to_path_buf())
 }
 

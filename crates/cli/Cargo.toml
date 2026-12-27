@@ -1,0 +1,21 @@
+[package]
+name = "latex-resume"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Lightweight pure-Rust CLI and local visual preview server for latex-resume-skill."
+
+[dependencies]
+latex-resume-core = { path = "../core" }
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tiny_http.workspace = true
+zip.workspace = true
+getrandom.workspace = true
+
+[dev-dependencies]
+hayro-syntax.workspace = true
+read-fonts.workspace = true
+skrifa.workspace = true

@@ -1,0 +1,29 @@
+[package]
+name = "latex-resume-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Pure-Rust core library for evidence-based LaTeX resume generation, PDF verification, rasterization, and font instancing."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+hayro.workspace = true
+hayro-cmap.workspace = true
+hayro-interpret.workspace = true
+hayro-syntax.workspace = true
+svg2pdf.workspace = true
+roxmltree.workspace = true
+kurbo.workspace = true
+png.workspace = true
+zune-jpeg.workspace = true
+skrifa.workspace = true
+read-fonts.workspace = true
+sha2.workspace = true
+similar.workspace = true
+ureq.workspace = true
+rustls.workspace = true
+flate2.workspace = true
+tar.workspace = true
+zip.workspace = true
