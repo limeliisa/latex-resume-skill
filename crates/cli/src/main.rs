@@ -4,6 +4,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
+use latex_resume::ats::analyze_ats_match;
 use latex_resume::build::{
     BuildOptions, DEFAULT_BUILD_TIMEOUT_SECS, DEFAULT_PREVIEW_DPI, DEFAULT_TECTONIC_BUNDLE,
     EngineChoice, build_resume,
@@ -83,6 +84,21 @@ enum Commands {
         font_size: f64,
         #[arg(long, default_value = "a4")]
         paper: String,
+    },
+
+    /// Analyze bilingual JD keyword coverage, quantified impact density, and ATS readiness offline
+    Match {
+        #[arg(long)]
+        source: PathBuf,
+        #[arg(long)]
+        jd: Option<PathBuf>,
+        #[arg(long, default_value_t = 30)]
+        top: usize,
+        /// Optional minimum overall score (0-100); returns exit code 2 when below threshold
+        #[arg(long)]
+        fail_under: Option<u8>,
+        #[arg(long)]
+        json: bool,
     },
 
     /// Compile Markdown resume into LaTeX, PDF, verification report, and PNG previews
@@ -389,6 +405,68 @@ fn run() -> Result<i32, String> {
             let report = lint_markdown(&text, &tpl, font_size, paper, &logos);
             println!("{}", serde_json::to_string_pretty(&report).unwrap());
             Ok(if report.valid { 0 } else { 1 })
+        }
+        Commands::Match {
+            source,
+            jd,
+            top,
+            fail_under,
+            json,
+        } => {
+            if let Some(min_score) = fail_under
+                && min_score > 100
+            {
+                return Err("--fail-under must be between 0 and 100".to_string());
+            }
+            let resume_raw = fs::read_to_string(&source)
+                .map_err(|e| format!("Failed reading {}: {e}", source.display()))?;
+            let jd_raw = match jd {
+                Some(ref p) => fs::read_to_string(p)
+                    .map_err(|e| format!("Failed reading JD {}: {e}", p.display()))?,
+                None => String::new(),
+            };
+            let report = analyze_ats_match(&resume_raw, &jd_raw, Some(top));
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report).unwrap());
+            } else {
+                println!(
+                    "ATS Match Score: {}/100  (Keywords: {}/100, {}/{} matched | Quantified bullets: {}/{} [{:.0}%])",
+                    report.overall_score,
+                    report.keyword_score,
+                    report.matched_count,
+                    report.total_jd_keywords,
+                    report.quantified_bullet_count,
+                    report.bullet_count,
+                    report.quantified_ratio * 100.0
+                );
+                if !report.matched_keywords.is_empty() {
+                    let matched: Vec<&str> = report
+                        .matched_keywords
+                        .iter()
+                        .take(12)
+                        .map(|k| k.term.as_str())
+                        .collect();
+                    println!("Matched : {}", matched.join(", "));
+                }
+                if !report.missing_keywords.is_empty() {
+                    let missing: Vec<&str> = report
+                        .missing_keywords
+                        .iter()
+                        .take(12)
+                        .map(|k| k.term.as_str())
+                        .collect();
+                    println!("Missing : {}", missing.join(", "));
+                }
+                for tip in &report.suggestions {
+                    println!("Tip     : {tip}");
+                }
+            }
+            if let Some(min_score) = fail_under
+                && report.overall_score < min_score
+            {
+                return Ok(2);
+            }
+            Ok(0)
         }
         Commands::Build {
             source,
