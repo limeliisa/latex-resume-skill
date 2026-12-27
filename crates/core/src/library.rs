@@ -806,18 +806,27 @@ pub fn save_resume_content(
 }
 
 pub fn delete_resume(library_root: &Path, id: &str) -> Result<(), String> {
-    let dir = resume_dir(library_root, id)?;
+    let slug = validate_slug(id)?;
+    let dir = resume_dir(library_root, &slug)?;
     if !dir.exists() {
         return Err(format!("Resume '{id}' not found"));
     }
     fs::remove_dir_all(&dir).map_err(|e| format!("Failed deleting resume '{id}': {e}"))?;
     let remaining = list_resumes(library_root)?;
+    let cfg_path = library_root.join("library.json");
+    let prev_active = fs::read_to_string(&cfg_path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<LibraryConfig>(&s).ok())
+        .and_then(|c| c.active_resume_id);
+    let next_active = prev_active
+        .filter(|cur| cur != &slug && remaining.iter().any(|r| r.id == *cur))
+        .or_else(|| remaining.first().map(|r| r.id.clone()));
     let cfg = LibraryConfig {
         schema_version: 1,
-        active_resume_id: remaining.first().map(|r| r.id.clone()),
+        active_resume_id: next_active,
         updated_at: now_iso8601_utc(),
     };
-    let _ = atomic_write_json(&library_root.join("library.json"), &cfg);
+    let _ = atomic_write_json(&cfg_path, &cfg);
     Ok(())
 }
 

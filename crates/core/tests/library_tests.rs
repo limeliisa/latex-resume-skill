@@ -6,7 +6,7 @@ use latex_resume_core::library::{
     create_resume, create_snapshot, delete_doc, delete_resume, diff_resume_versions,
     duplicate_resume, ensure_library, export_resume_bundle, get_resume, import_doc_bytes,
     import_doc_file, list_docs, list_resumes, list_snapshots, read_doc_preview, restore_snapshot,
-    save_resume_content, update_doc_meta, update_resume_meta, validate_slug,
+    save_resume_content, set_active_resume, update_doc_meta, update_resume_meta, validate_slug,
 };
 
 fn repo_root() -> PathBuf {
@@ -152,9 +152,24 @@ fn library_crud_snapshots_diff_restore_and_export() {
     assert!(archive.by_name("jd.md").is_ok());
     drop(archive);
 
-    // 8. Delete resume
+    // 8. Delete non-active resume preserves active_resume_id; deleting active falls back cleanly
+    set_active_resume(&root, "backend-rust").unwrap();
     delete_resume(&root, &dup.meta.id).unwrap();
     assert!(get_resume(&root, &dup.meta.id).is_err());
+    let cfg_after_non_active = ensure_library(&root, &skill_dir()).unwrap();
+    assert_eq!(
+        cfg_after_non_active.active_resume_id.as_deref(),
+        Some("backend-rust"),
+        "deleting a non-active resume must preserve active_resume_id"
+    );
+
+    delete_resume(&root, "backend-rust").unwrap();
+    let cfg_after_active = ensure_library(&root, &skill_dir()).unwrap();
+    assert_eq!(
+        cfg_after_active.active_resume_id.as_deref(),
+        Some("starter-zh"),
+        "deleting the active resume must fall back to a remaining resume"
+    );
 }
 
 #[test]

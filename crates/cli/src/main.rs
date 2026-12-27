@@ -219,6 +219,12 @@ enum LibraryAction {
     List {
         #[arg(long)]
         json: bool,
+        /// Optional substring filter across title, role, company, template, and tags
+        #[arg(long)]
+        query: Option<String>,
+        /// Optional exact tag filter (case-insensitive)
+        #[arg(long)]
+        tag: Option<String>,
     },
     /// Create a new resume in the library
     Create {
@@ -236,6 +242,9 @@ enum LibraryAction {
         template: String,
         #[arg(long, default_value = "a4")]
         paper: String,
+        /// Optional tags (may be passed multiple times)
+        #[arg(long)]
+        tag: Vec<String>,
     },
     /// Duplicate an existing resume
     Duplicate {
@@ -561,8 +570,29 @@ fn run() -> Result<i32, String> {
         Commands::Library { root, action } => {
             ensure_library(&root, &skill_dir)?;
             match action {
-                LibraryAction::List { json } => {
-                    let items = list_resumes(&root)?;
+                LibraryAction::List { json, query, tag } => {
+                    let mut items = list_resumes(&root)?;
+                    if let Some(q) = query.as_deref().map(|s| s.trim().to_ascii_lowercase())
+                        && !q.is_empty()
+                    {
+                        items.retain(|r| {
+                            format!(
+                                "{} {} {} {} {}",
+                                r.title,
+                                r.target_role,
+                                r.company,
+                                r.template_id,
+                                r.tags.join(" ")
+                            )
+                            .to_ascii_lowercase()
+                            .contains(&q)
+                        });
+                    }
+                    if let Some(t) = tag.as_deref().map(|s| s.trim().to_ascii_lowercase())
+                        && !t.is_empty()
+                    {
+                        items.retain(|r| r.tags.iter().any(|x| x.to_ascii_lowercase() == t));
+                    }
                     if json {
                         println!("{}", serde_json::to_string_pretty(&items).unwrap());
                     } else {
@@ -583,6 +613,7 @@ fn run() -> Result<i32, String> {
                     lang,
                     template,
                     paper,
+                    tag,
                 } => {
                     let detail = create_resume(
                         &root,
@@ -592,7 +623,7 @@ fn run() -> Result<i32, String> {
                             id,
                             target_role: role,
                             company,
-                            tags: Vec::new(),
+                            tags: tag,
                             lang,
                             template_id: template,
                             paper,
