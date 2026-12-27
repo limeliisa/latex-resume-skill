@@ -12,6 +12,7 @@ use latex_resume::build::{
     BuildOptions, DEFAULT_BUILD_TIMEOUT_SECS, DEFAULT_PREVIEW_DPI, DEFAULT_TECTONIC_BUNDLE,
     EngineChoice, build_resume,
 };
+use latex_resume::evidence::audit_evidence_claims;
 use latex_resume::import::{ImportResumeRequest, import_resume_into_library};
 use latex_resume::init::init_workspace;
 use latex_resume::library::{
@@ -88,6 +89,9 @@ enum Commands {
         font_size: f64,
         #[arg(long, default_value = "a4")]
         paper: String,
+        /// Optional path to evidence.md for cross-checking numeric claims and placeholders
+        #[arg(long)]
+        evidence: Option<PathBuf>,
     },
 
     /// Analyze bilingual JD keyword coverage, quantified impact density, and ATS readiness offline
@@ -446,6 +450,7 @@ fn run() -> Result<i32, String> {
             template,
             font_size,
             paper,
+            evidence,
         } => {
             let text = fs::read_to_string(&source)
                 .map_err(|e| format!("Failed reading {}: {e}", source.display()))?;
@@ -453,7 +458,21 @@ fn run() -> Result<i32, String> {
             let paper = PaperSize::parse(&paper)?;
             let logos = known_logo_ids(&skill_dir)?;
             let report = lint_markdown(&text, &tpl, font_size, paper, &logos);
-            println!("{}", serde_json::to_string_pretty(&report).unwrap());
+            if let Some(ev_path) = evidence {
+                let ev_text = fs::read_to_string(&ev_path)
+                    .map_err(|e| format!("Failed reading evidence {}: {e}", ev_path.display()))?;
+                let ev_audit = audit_evidence_claims(&text, &ev_text);
+                let mut val = serde_json::to_value(&report).unwrap();
+                if let Some(obj) = val.as_object_mut() {
+                    obj.insert(
+                        "evidence_audit".to_string(),
+                        serde_json::to_value(&ev_audit).unwrap(),
+                    );
+                }
+                println!("{}", serde_json::to_string_pretty(&val).unwrap());
+            } else {
+                println!("{}", serde_json::to_string_pretty(&report).unwrap());
+            }
             Ok(if report.valid { 0 } else { 1 })
         }
         Commands::Match {

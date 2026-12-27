@@ -26,6 +26,7 @@ import {
   type DiffResult,
   type DocPreview,
   type DoctorReport,
+  type EvidenceAuditReport,
   type LibraryDoc,
   type LintReport,
   type LogoApiItem,
@@ -195,6 +196,7 @@ export default function App() {
   const [selection, setSelection] = useState<SelectionState>(DEFAULT_SELECTION);
   const [lint, setLint] = useState<LintReport | null>(null);
   const [atsReport, setAtsReport] = useState<AtsMatchReport | null>(null);
+  const [evidenceAudit, setEvidenceAudit] = useState<EvidenceAuditReport | null>(null);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [verification, setVerification] = useState<VerificationReport | null>(null);
 
@@ -343,6 +345,28 @@ export default function App() {
       window.clearTimeout(timer);
     };
   }, [activeResume, jd, source]);
+
+  // Debounced live offline evidence claim cross-check whenever resume or evidence ledger changes
+  useEffect(() => {
+    if (!activeResume) {
+      setEvidenceAudit(null);
+      return;
+    }
+    if (!isTauriRuntime()) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const rep = await desktopApi.auditEvidence(source, evidence);
+        if (!cancelled) setEvidenceAudit(rep);
+      } catch {
+        // ignore transient errors
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeResume, evidence, source]);
 
   const activeTemplate = useMemo(
     () => templates.find((t) => t.id === activeResume?.meta.template_id) || templates[0],
@@ -1131,7 +1155,39 @@ export default function App() {
                 `${source.length} 字符`
               )}
             </span>
-            <span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+              {evidenceAudit && evidenceAudit.placeholders.length > 0 && (
+                <button
+                  className="btn ghost"
+                  style={{ height: 22, padding: '0 6px', fontSize: 11.5, color: 'var(--danger)' }}
+                  title={evidenceAudit.placeholders
+                    .map((p) => `L${p.line}: ${p.marker}`)
+                    .join(' · ')}
+                  onClick={() => setDocTab('resume')}
+                >
+                  待确认占位 ({evidenceAudit.placeholders.length})
+                </button>
+              )}
+              {evidenceAudit && evidenceAudit.total_claims > 0 && (
+                <button
+                  className="btn ghost"
+                  style={{
+                    height: 22,
+                    padding: '0 6px',
+                    fontSize: 11.5,
+                    color:
+                      evidenceAudit.unbacked_claims.length === 0 ? 'var(--ok)' : 'var(--warn)',
+                  }}
+                  title={
+                    evidenceAudit.unbacked_claims.length === 0
+                      ? '全部量化指标已在 STAR 证据台账中记录依据'
+                      : `待补充依据指标：${evidenceAudit.unbacked_claims.map((c) => `${c.metric}(L${c.line})`).join('、')}（点击前往证据台账）`
+                  }
+                  onClick={() => setDocTab('evidence')}
+                >
+                  证据核验 {evidenceAudit.backed_claims}/{evidenceAudit.total_claims}
+                </button>
+              )}
               {lint && !lint.valid ? (
                 <span style={{ color: 'var(--danger)' }}>
                   语法错误：{lint.errors[0]?.message}
