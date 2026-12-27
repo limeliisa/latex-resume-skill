@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Copy,
   Download,
   FileArchive,
   Play,
@@ -112,32 +113,54 @@ export function PreviewPane({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button
-            className="btn ghost icon-only"
-            title="缩小"
-            onClick={() => setZoom((z) => Math.max(0.6, Number(((z === 'fit' ? 1 : z) - 0.15).toFixed(2))))}
-          >
-            <ZoomOut size={14} />
-          </button>
-          <select
-            className="select"
-            style={{ height: 26 }}
-            value={String(zoom)}
-            onChange={(e) => setZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
-          >
-            <option value="fit">适应宽度</option>
-            <option value="0.75">75%</option>
-            <option value="1">100%</option>
-            <option value="1.25">125%</option>
-            <option value="1.5">150%</option>
-          </select>
-          <button
-            className="btn ghost icon-only"
-            title="放大"
-            onClick={() => setZoom((z) => Math.min(1.8, Number(((z === 'fit' ? 1 : z) + 0.15).toFixed(2))))}
-          >
-            <ZoomIn size={14} />
-          </button>
+          {rightTab === 'preview' ? (
+            <>
+              <button
+                className="btn ghost icon-only"
+                title="缩小"
+                onClick={() =>
+                  setZoom((z) => Math.max(0.6, Number(((z === 'fit' ? 1 : z) - 0.15).toFixed(2))))
+                }
+              >
+                <ZoomOut size={14} />
+              </button>
+              <select
+                className="select"
+                style={{ height: 26 }}
+                value={String(zoom)}
+                onChange={(e) => setZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
+              >
+                <option value="fit">适应宽度</option>
+                <option value="0.75">75%</option>
+                <option value="1">100%</option>
+                <option value="1.25">125%</option>
+                <option value="1.5">150%</option>
+              </select>
+              <button
+                className="btn ghost icon-only"
+                title="放大"
+                onClick={() =>
+                  setZoom((z) => Math.min(1.8, Number(((z === 'fit' ? 1 : z) + 0.15).toFixed(2))))
+                }
+              >
+                <ZoomIn size={14} />
+              </button>
+            </>
+          ) : (
+            atsReport &&
+            atsReport.missing_keywords.length > 0 && (
+              <button
+                className="btn"
+                style={{ height: 26 }}
+                title="复制全部缺失的高频 JD 关键词"
+                onClick={() =>
+                  onCopyKeyword(atsReport.missing_keywords.map((k) => k.term).join('、'))
+                }
+              >
+                <Copy size={12} /> 复制缺失词
+              </button>
+            )
+          )}
           <button className="btn" style={{ height: 26 }} onClick={onBuild} disabled={building}>
             <Play size={12} /> 立即编译
           </button>

@@ -1115,10 +1115,14 @@ export default function App() {
           onExportBundle={handleExportBundle}
           onEditJd={() => setDocTab('jd')}
           onCopyKeyword={(term) => {
-            if (navigator.clipboard) {
-              void navigator.clipboard.writeText(term);
+            if (!navigator.clipboard) {
+              flash('danger', '当前环境不支持自动写入剪贴板');
+              return;
             }
-            flash('ok', `已复制关键词：${term}`);
+            void navigator.clipboard
+              .writeText(term)
+              .then(() => flash('ok', `已复制：${term.length > 36 ? `${term.slice(0, 36)}…` : term}`))
+              .catch(() => flash('danger', '写入剪贴板失败，请手动选中复制'));
           }}
         />
       </main>
