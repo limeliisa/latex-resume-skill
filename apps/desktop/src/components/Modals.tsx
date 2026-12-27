@@ -1,9 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { FileUp, FolderOpen, History, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
+import {
+  ArchiveRestore,
+  Download,
+  FileUp,
+  FolderOpen,
+  History,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import {
   desktopApi,
   isTauriRuntime,
+  type DesktopPreferences,
   type DiffResult,
   type DocPreview,
   type ImportResumeRequest,
@@ -998,6 +1010,209 @@ export function ImportResumeModal({
             onClick={() => void handleSubmit()}
           >
             {submitting ? '正在导入...' : '开始导入'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SettingsModal({
+  preferences,
+  libraryRoot,
+  onSavePreferences,
+  onBackupLibrary,
+  onRestoreLibrary,
+  onClose,
+}: {
+  preferences: DesktopPreferences;
+  libraryRoot: string;
+  onSavePreferences: (prefs: DesktopPreferences) => Promise<void>;
+  onBackupLibrary: (destZip: string) => Promise<string>;
+  onRestoreLibrary: (zipPath: string, strategy: 'skip' | 'rename') => Promise<string>;
+  onClose: () => void;
+}) {
+  const [theme, setTheme] = useState<DesktopPreferences['theme']>(preferences.theme);
+  const [autoSaveMs, setAutoSaveMs] = useState<number>(preferences.auto_save_ms);
+  const [defaultPaper, setDefaultPaper] = useState<DesktopPreferences['default_paper']>(
+    preferences.default_paper
+  );
+  const [defaultEngine, setDefaultEngine] = useState<DesktopPreferences['default_engine']>(
+    preferences.default_engine
+  );
+  const [restoreStrategy, setRestoreStrategy] = useState<'skip' | 'rename'>('rename');
+  const [busy, setBusy] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+
+  const handleSave = async () => {
+    setBusy(true);
+    try {
+      await onSavePreferences({
+        theme,
+        auto_save_ms: autoSaveMs,
+        default_paper: defaultPaper,
+        default_engine: defaultEngine,
+      });
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBackup = async () => {
+    if (!isTauriRuntime() || busy) return;
+    const dest = await saveDialog({
+      defaultPath: 'latex-resume-library-backup.zip',
+      filters: [{ name: 'Verified Backup ZIP', extensions: ['zip'] }],
+    });
+    if (!dest) return;
+    setBusy(true);
+    setStatusNote(null);
+    try {
+      const msg = await onBackupLibrary(dest);
+      setStatusNote(msg);
+    } catch (err) {
+      setStatusNote(`备份失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    if (!isTauriRuntime() || busy) return;
+    const picked = await openDialog({
+      multiple: false,
+      filters: [{ name: 'Verified Backup ZIP', extensions: ['zip'] }],
+    });
+    if (!picked || Array.isArray(picked)) return;
+    setBusy(true);
+    setStatusNote(null);
+    try {
+      const msg = await onRestoreLibrary(picked, restoreStrategy);
+      setStatusNote(msg);
+    } catch (err) {
+      setStatusNote(`恢复失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card narrow" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3>桌面端偏好设置与整库备份</h3>
+          <button className="btn ghost icon-only" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="form-grid">
+            <div className="form-field">
+              <label>界面外观主题</label>
+              <select
+                className="select"
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as DesktopPreferences['theme'])}
+              >
+                <option value="system">跟随系统（自动切换）</option>
+                <option value="light">浅色模式</option>
+                <option value="dark">深色模式（纸张保持白底）</option>
+              </select>
+            </div>
+            <div className="form-field">
+              <label>自动保存与重排防抖间隔</label>
+              <select
+                className="select"
+                value={String(autoSaveMs)}
+                onChange={(e) => setAutoSaveMs(Number(e.target.value))}
+              >
+                <option value="400">400 ms（敏捷）</option>
+                <option value="650">650 ms（默认平衡）</option>
+                <option value="1000">1000 ms（省资源）</option>
+                <option value="1500">1500 ms（低打扰）</option>
+              </select>
+            </div>
+            <div className="form-field">
+              <label>新建简历默认纸张</label>
+              <select
+                className="select"
+                value={defaultPaper}
+                onChange={(e) =>
+                  setDefaultPaper(e.target.value as DesktopPreferences['default_paper'])
+                }
+              >
+                <option value="a4">A4（国际/国内）</option>
+                <option value="letter">US Letter（北美）</option>
+              </select>
+            </div>
+            <div className="form-field">
+              <label>LaTeX 编译引擎偏好</label>
+              <select
+                className="select"
+                value={defaultEngine}
+                onChange={(e) =>
+                  setDefaultEngine(e.target.value as DesktopPreferences['default_engine'])
+                }
+              >
+                <option value="auto">自动探测（优先便携 Tectonic）</option>
+                <option value="tectonic">Tectonic</option>
+                <option value="xelatex">XeLaTeX</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            style={{
+              borderTop: '1px solid var(--border)',
+              paddingTop: 12,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <strong style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <ShieldCheck size={14} /> 简历库整库 SHA-256 校验备份与恢复
+            </strong>
+            <div className="card-item-sub">当前库目录：{libraryRoot}</div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button className="btn" disabled={busy} onClick={() => void handleBackup()}>
+                <Download size={13} /> 导出整库 ZIP 备份
+              </button>
+              <select
+                className="select"
+                value={restoreStrategy}
+                onChange={(e) => setRestoreStrategy(e.target.value as 'skip' | 'rename')}
+                title="遇到同名简历 ID 时的冲突策略"
+              >
+                <option value="rename">冲突时重命名保留双方</option>
+                <option value="skip">冲突时跳过已有简历</option>
+              </select>
+              <button className="btn" disabled={busy} onClick={() => void handleRestore()}>
+                <ArchiveRestore size={13} /> 从备份恢复
+              </button>
+            </div>
+            {statusNote && (
+              <div
+                style={{
+                  background: 'var(--surface-subtle)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '8px 10px',
+                  fontSize: 12,
+                }}
+              >
+                {statusNote}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="modal-foot">
+          <button className="btn" onClick={onClose}>
+            取消
+          </button>
+          <button className="btn primary" disabled={busy} onClick={() => void handleSave()}>
+            保存偏好设置
           </button>
         </div>
       </div>

@@ -8,6 +8,10 @@ use tauri::{Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use latex_resume_core::ats::{AtsMatchReport, analyze_ats_match};
+use latex_resume_core::backup::{
+    BackupExportReport, BackupRestoreReport, ConflictStrategy, export_library_backup,
+    restore_library_backup,
+};
 use latex_resume_core::build::EngineChoice;
 use latex_resume_core::import::{
     ImportResumeRequest, ImportResumeResult, import_resume_into_library,
@@ -30,9 +34,62 @@ use latex_resume_core::skill::resolve_skill_dir;
 use latex_resume_core::templates::{PaperSize, TemplateApiItem, get_template, load_registry};
 use latex_resume_core::verify::VerificationReport;
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct DesktopPreferences {
+    pub theme: String,          // "system" | "light" | "dark"
+    pub auto_save_ms: u64,      // 300..=3000
+    pub default_paper: String,  // "a4" | "letter"
+    pub default_engine: String, // "auto" | "tectonic" | "xelatex"
+}
+
+impl Default for DesktopPreferences {
+    fn default() -> Self {
+        Self {
+            theme: "system".to_string(),
+            auto_save_ms: 650,
+            default_paper: "a4".to_string(),
+            default_engine: "auto".to_string(),
+        }
+    }
+}
+
+impl DesktopPreferences {
+    pub fn validated(self) -> Result<Self, String> {
+        let theme = self.theme.trim().to_ascii_lowercase();
+        if !matches!(theme.as_str(), "system" | "light" | "dark") {
+            return Err(format!("Unsupported theme '{theme}'"));
+        }
+        let default_paper = self.default_paper.trim().to_ascii_lowercase();
+        if !matches!(default_paper.as_str(), "a4" | "letter") {
+            return Err(format!("Unsupported default paper '{default_paper}'"));
+        }
+        let default_engine = self.default_engine.trim().to_ascii_lowercase();
+        if !matches!(default_engine.as_str(), "auto" | "tectonic" | "xelatex") {
+            return Err(format!("Unsupported TeX engine '{default_engine}'"));
+        }
+        Ok(Self {
+            theme,
+            auto_save_ms: self.auto_save_ms.clamp(300, 3000),
+            default_paper,
+            default_engine,
+        })
+    }
+
+    fn engine_choice(&self) -> EngineChoice {
+        match self.default_engine.as_str() {
+            "tectonic" => EngineChoice::Tectonic,
+            "xelatex" => EngineChoice::XeLaTeX,
+            _ => EngineChoice::Auto,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 struct DesktopPersistedConfig {
     library_root: Option<String>,
+    #[serde(default)]
+    preferences: DesktopPreferences,
 }
 
 struct DesktopRuntime {
@@ -40,6 +97,7 @@ struct DesktopRuntime {
     skill_dir: PathBuf,
     tool_workspace: PathBuf,
     library_root: PathBuf,
+    preferences: DesktopPreferences,
 }
 
 struct AppState {
@@ -65,6 +123,7 @@ pub struct BootstrapPayload {
     pub version: &'static str,
     pub library_root: String,
     pub skill_dir: String,
+    pub preferences: DesktopPreferences,
     pub doctor: DoctorReport,
     pub templates: Vec<TemplateApiItem>,
     pub logos: Vec<LogoApiItem>,
@@ -165,6 +224,8 @@ fn init_runtime(app: &tauri::AppHandle) -> Result<DesktopRuntime, String> {
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(default_library);
 
+    let preferences = persisted.preferences.validated().unwrap_or_default();
+
     ensure_library(&library_root, &skill_dir)?;
 
     Ok(DesktopRuntime {
@@ -172,6 +233,7 @@ fn init_runtime(app: &tauri::AppHandle) -> Result<DesktopRuntime, String> {
         skill_dir,
         tool_workspace,
         library_root,
+        preferences,
     })
 }
 
@@ -257,6 +319,7 @@ fn bootstrap_app(state: State<'_, AppState>) -> Result<BootstrapPayload, String>
         version: env!("CARGO_PKG_VERSION"),
         library_root: rt.library_root.to_string_lossy().to_string(),
         skill_dir: rt.skill_dir.to_string_lossy().to_string(),
+        preferences: rt.preferences.clone(),
         doctor,
         templates,
         logos,
@@ -274,8 +337,21 @@ impl Clone for DesktopRuntime {
             skill_dir: self.skill_dir.clone(),
             tool_workspace: self.tool_workspace.clone(),
             library_root: self.library_root.clone(),
+            preferences: self.preferences.clone(),
         }
     }
+}
+
+fn persist_desktop_config(rt: &DesktopRuntime) {
+    let cfg = DesktopPersistedConfig {
+        library_root: Some(rt.library_root.to_string_lossy().to_string()),
+        preferences: rt.preferences.clone(),
+    };
+    let cfg_path = rt.app_data_dir.join("desktop-config.json");
+    let _ = fs::write(
+        cfg_path,
+        format!("{}\n", serde_json::to_string_pretty(&cfg).unwrap()),
+    );
 }
 
 #[tauri::command]
@@ -303,16 +379,41 @@ fn set_library_directory(
         let mut rt = state.runtime.lock().map_err(|_| "State poisoned")?;
         ensure_library(&path, &rt.skill_dir)?;
         rt.library_root = path.clone();
-        let cfg = DesktopPersistedConfig {
-            library_root: Some(path.to_string_lossy().to_string()),
-        };
-        let cfg_path = rt.app_data_dir.join("desktop-config.json");
-        let _ = fs::write(
-            cfg_path,
-            format!("{}\n", serde_json::to_string_pretty(&cfg).unwrap()),
-        );
+        persist_desktop_config(&rt);
     }
     bootstrap_app(state)
+}
+
+#[tauri::command]
+fn update_desktop_preferences(
+    state: State<'_, AppState>,
+    preferences: DesktopPreferences,
+) -> Result<DesktopPreferences, String> {
+    let validated = preferences.validated()?;
+    let mut rt = state.runtime.lock().map_err(|_| "State poisoned")?;
+    rt.preferences = validated.clone();
+    persist_desktop_config(&rt);
+    Ok(validated)
+}
+
+#[tauri::command]
+fn export_full_library_backup(
+    state: State<'_, AppState>,
+    dest_zip: String,
+) -> Result<BackupExportReport, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    export_library_backup(&rt.library_root, Path::new(&dest_zip))
+}
+
+#[tauri::command]
+fn restore_full_library_backup(
+    state: State<'_, AppState>,
+    zip_path: String,
+    strategy: String,
+) -> Result<BackupRestoreReport, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    let policy = ConflictStrategy::parse(&strategy)?;
+    restore_library_backup(&rt.library_root, &rt.skill_dir, Path::new(&zip_path), policy)
 }
 
 #[tauri::command]
@@ -443,7 +544,7 @@ async fn compile_library_resume(
             &rt.skill_dir,
             &rt.tool_workspace,
             &id,
-            EngineChoice::Auto,
+            rt.preferences.engine_choice(),
             true,
         ) {
             Ok(ok) => ok,
@@ -452,7 +553,7 @@ async fn compile_library_resume(
                 &rt.skill_dir,
                 &rt.tool_workspace,
                 &id,
-                EngineChoice::Auto,
+                rt.preferences.engine_choice(),
                 false,
             )?,
         };
@@ -686,6 +787,9 @@ pub fn run() {
             bootstrap_app,
             run_environment_setup,
             set_library_directory,
+            update_desktop_preferences,
+            export_full_library_backup,
+            restore_full_library_backup,
             open_library_directory,
             list_library_resumes,
             open_library_resume,
@@ -742,5 +846,26 @@ mod tests {
         ));
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn preferences_validation_rejects_invalid_theme_and_clamps_debounce() {
+        let ok = DesktopPreferences {
+            theme: "DARK".to_string(),
+            auto_save_ms: 50,
+            default_paper: "LETTER".to_string(),
+            default_engine: "tectonic".to_string(),
+        }
+        .validated()
+        .unwrap();
+        assert_eq!(ok.theme, "dark");
+        assert_eq!(ok.auto_save_ms, 300);
+        assert_eq!(ok.default_paper, "letter");
+
+        let bad = DesktopPreferences {
+            theme: "neon".to_string(),
+            ..Default::default()
+        };
+        assert!(bad.validated().is_err());
     }
 }
