@@ -498,3 +498,131 @@ pub fn pdf_page_count(pdf_path: &Path) -> Result<usize, String> {
     let pdf = Pdf::new(Arc::new(bytes)).map_err(|e| format!("Invalid PDF: {e:?}"))?;
     Ok(pdf.pages().len())
 }
+
+struct PositionedGlyph {
+    y: f64,
+    x: f64,
+    width: f64,
+    text: String,
+}
+
+struct LineExtractor {
+    glyphs: Vec<PositionedGlyph>,
+}
+
+impl Device<'_> for LineExtractor {
+    fn draw_path(&mut self, _: &BezPath, _: DrawProps<'_>, _: &DrawMode) {}
+    fn push_clip_path(&mut self, _: &ClipPath) {}
+    fn push_transparency_group(
+        &mut self,
+        _: f32,
+        _: Option<SoftMask<'_>>,
+        _: BlendMode,
+        _: bool,
+        _: bool,
+    ) {
+    }
+    fn pop_clip(&mut self) {}
+    fn pop_transparency_group(&mut self) {}
+    fn draw_image(&mut self, _: Image<'_, '_>, _: ImageDrawProps<'_>) {}
+
+    fn draw_glyph_run(
+        &mut self,
+        glyph_run: &GlyphRun<'_, '_>,
+        props: DrawProps<'_>,
+        _draw_mode: &DrawMode,
+    ) {
+        for glyph in glyph_run.glyphs() {
+            if let Some(u) = glyph.as_unicode() {
+                let s = match u {
+                    BfString::Char(c) => c.to_string(),
+                    BfString::String(st) => st,
+                };
+                let combined = props.transform * glyph.transform();
+                let pos = combined.translation();
+                let width = match &**glyph {
+                    hayro_interpret::font::Glyph::Outline(og) => {
+                        let mut outline = og.outline();
+                        outline.apply_affine(combined);
+                        outline.bounding_box().width().max(2.0)
+                    }
+                    _ => 4.0,
+                };
+                self.glyphs.push(PositionedGlyph {
+                    y: pos.y,
+                    x: pos.x,
+                    width,
+                    text: s,
+                });
+            }
+        }
+    }
+}
+
+/// Extract reading-order text lines from a PDF using pure-Rust `hayro_interpret`.
+pub fn extract_pdf_lines(pdf_path: &Path) -> Result<(usize, Vec<String>), String> {
+    let pdf_bytes = std::fs::read(pdf_path)
+        .map_err(|e| format!("Failed reading PDF {}: {e}", pdf_path.display()))?;
+    let pdf = Pdf::new(Arc::new(pdf_bytes))
+        .map_err(|e| format!("Failed parsing PDF {}: {e:?}", pdf_path.display()))?;
+
+    let interp_settings = InterpreterSettings::default();
+    let interp_cache = InterpreterCache::new();
+    let pages = pdf.pages();
+    let page_count = pages.len();
+    let mut all_lines = Vec::new();
+
+    for page in pages.iter() {
+        let (w, h) = page.render_dimensions();
+        let mut extractor = LineExtractor { glyphs: Vec::new() };
+        let mut ctx = Context::new(
+            page.initial_transform(true).to_kurbo(),
+            Rect::new(0.0, 0.0, w as f64, h as f64),
+            &interp_cache,
+            page.xref(),
+            interp_settings.clone(),
+        );
+        interpret_page(page, &mut ctx, &mut extractor);
+
+        let mut glyphs = extractor.glyphs;
+        glyphs.sort_by(|a, b| {
+            a.y.partial_cmp(&b.y)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
+        });
+
+        let mut rows: Vec<(f64, Vec<PositionedGlyph>)> = Vec::new();
+        for g in glyphs {
+            if let Some((row_y, row_glyphs)) = rows.last_mut()
+                && (g.y - *row_y).abs() <= 4.0
+            {
+                row_glyphs.push(g);
+                continue;
+            }
+            rows.push((g.y, vec![g]));
+        }
+
+        for (_, mut row_glyphs) in rows {
+            row_glyphs.sort_by(|a, b| a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal));
+            let mut line = String::new();
+            let mut prev_right: Option<f64> = None;
+            for g in row_glyphs {
+                if let Some(pr) = prev_right
+                    && g.x - pr > 3.0
+                    && !line.ends_with(' ')
+                    && !g.text.starts_with(' ')
+                {
+                    line.push(' ');
+                }
+                line.push_str(&g.text);
+                prev_right = Some(g.x + g.width);
+            }
+            let cleaned = line.trim().to_string();
+            if !cleaned.is_empty() {
+                all_lines.push(cleaned);
+            }
+        }
+    }
+
+    Ok((page_count, all_lines))
+}

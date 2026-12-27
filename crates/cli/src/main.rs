@@ -9,6 +9,7 @@ use latex_resume::build::{
     BuildOptions, DEFAULT_BUILD_TIMEOUT_SECS, DEFAULT_PREVIEW_DPI, DEFAULT_TECTONIC_BUNDLE,
     EngineChoice, build_resume,
 };
+use latex_resume::import::{ImportResumeRequest, import_resume_into_library};
 use latex_resume::init::init_workspace;
 use latex_resume::library::{
     CreateResumeRequest, create_resume, create_snapshot, delete_doc, diff_resume_versions,
@@ -328,6 +329,28 @@ enum LibraryAction {
     DeleteDoc {
         #[arg(long)]
         id: String,
+    },
+    /// Import an existing Markdown file, text-based PDF resume, or legacy workspace directory into the library
+    Import {
+        #[arg(long)]
+        path: PathBuf,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, default_value = "")]
+        role: String,
+        #[arg(long, default_value = "")]
+        company: String,
+        #[arg(long)]
+        tag: Vec<String>,
+        #[arg(long)]
+        template: Option<String>,
+        #[arg(long)]
+        paper: Option<String>,
+        /// Skip archiving the original PDF into the Personal Docs Hub
+        #[arg(long)]
+        no_archive: bool,
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -796,6 +819,51 @@ fn run() -> Result<i32, String> {
                 LibraryAction::DeleteDoc { id } => {
                     delete_doc(&root, &id)?;
                     println!("Deleted document: {id}");
+                    Ok(0)
+                }
+                LibraryAction::Import {
+                    path,
+                    title,
+                    role,
+                    company,
+                    tag,
+                    template,
+                    paper,
+                    no_archive,
+                    json,
+                } => {
+                    let result = import_resume_into_library(
+                        &root,
+                        &skill_dir,
+                        ImportResumeRequest {
+                            source_path: path,
+                            title,
+                            target_role: role,
+                            company,
+                            tags: tag,
+                            template_id: template,
+                            paper,
+                            archive_original: !no_archive,
+                        },
+                    )?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&result).unwrap());
+                    } else {
+                        println!(
+                            "Imported [{}] -> id={} title=\"{}\" (template={}, paper={})",
+                            result.source_kind,
+                            result.resume.meta.id,
+                            result.resume.meta.title,
+                            result.resume.meta.template_id,
+                            result.resume.meta.paper
+                        );
+                        if let Some(ref doc_id) = result.archived_doc_id {
+                            println!("Archived original PDF in Docs Hub: {doc_id}");
+                        }
+                        for w in &result.warnings {
+                            println!("Note: {w}");
+                        }
+                    }
                     Ok(0)
                 }
             }
