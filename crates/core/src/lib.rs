@@ -1,6 +1,7 @@
 pub mod build;
 pub mod fonts;
 pub mod init;
+pub mod library;
 pub mod logos;
 pub mod markdown;
 pub mod setup;

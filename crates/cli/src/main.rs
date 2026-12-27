@@ -9,6 +9,11 @@ use latex_resume::build::{
     EngineChoice, build_resume,
 };
 use latex_resume::init::init_workspace;
+use latex_resume::library::{
+    CreateResumeRequest, create_resume, create_snapshot, delete_doc, diff_resume_versions,
+    duplicate_resume, ensure_library, export_resume_bundle, import_doc_file, list_docs,
+    list_resumes, list_snapshots, restore_snapshot,
+};
 use latex_resume::logos::{add_custom_logo, known_logo_ids, load_catalogue};
 use latex_resume::markdown::{convert_markdown, lint_markdown};
 use latex_resume::preview::run_preview_server;
@@ -196,6 +201,108 @@ enum Commands {
         output: PathBuf,
         #[arg(long, default_value_t = 320.0)]
         width: f32,
+    },
+
+    /// Manage the local file-first Resume Library, version snapshots, and reference documents
+    Library {
+        /// Library root directory (defaults to private/library)
+        #[arg(long, default_value = "private/library")]
+        root: PathBuf,
+        #[command(subcommand)]
+        action: LibraryAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum LibraryAction {
+    /// List resumes in the local library
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Create a new resume in the library
+    Create {
+        #[arg(long)]
+        title: String,
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long, default_value = "")]
+        role: String,
+        #[arg(long, default_value = "")]
+        company: String,
+        #[arg(long, default_value = "zh")]
+        lang: String,
+        #[arg(long, default_value = "classic")]
+        template: String,
+        #[arg(long, default_value = "a4")]
+        paper: String,
+    },
+    /// Duplicate an existing resume
+    Duplicate {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        title: Option<String>,
+    },
+    /// Create a manual version snapshot for a resume
+    Snapshot {
+        #[arg(long)]
+        id: String,
+        #[arg(long, default_value = "手动快照")]
+        label: String,
+    },
+    /// List version snapshots for a resume
+    Snapshots {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show line diff between two versions (snapshot IDs or "current")
+    Diff {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        from: String,
+        #[arg(long, default_value = "current")]
+        to: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Restore a resume from a saved snapshot (automatically saves a pre_restore backup)
+    Restore {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        snapshot: String,
+    },
+    /// Export a portable ZIP bundle of a library resume and its latest build
+    Export {
+        #[arg(long)]
+        id: String,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// List imported personal reference & work documents
+    Docs {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Import a local PDF/PNG/JPG/SVG/MD/TXT document into the library docs hub
+    ImportDoc {
+        #[arg(long)]
+        file: PathBuf,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long, default_value = "work-doc")]
+        category: String,
+        #[arg(long, default_value = "")]
+        notes: String,
+    },
+    /// Delete an imported document from the docs hub
+    DeleteDoc {
+        #[arg(long)]
+        id: String,
     },
 }
 
@@ -450,6 +557,139 @@ fn run() -> Result<i32, String> {
             render_pdf_thumbnail(&pdf, &output, width)?;
             println!("Rendered thumbnail: {}", output.display());
             Ok(0)
+        }
+        Commands::Library { root, action } => {
+            ensure_library(&root, &skill_dir)?;
+            match action {
+                LibraryAction::List { json } => {
+                    let items = list_resumes(&root)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&items).unwrap());
+                    } else {
+                        for r in items {
+                            println!(
+                                "{:<24} {:<18} [{:<16} {:<6}] snaps={} {}",
+                                r.id, r.title, r.template_id, r.paper, r.snapshot_count, r.updated_at
+                            );
+                        }
+                    }
+                    Ok(0)
+                }
+                LibraryAction::Create {
+                    title,
+                    id,
+                    role,
+                    company,
+                    lang,
+                    template,
+                    paper,
+                } => {
+                    let detail = create_resume(
+                        &root,
+                        &skill_dir,
+                        CreateResumeRequest {
+                            title,
+                            id,
+                            target_role: role,
+                            company,
+                            tags: Vec::new(),
+                            lang,
+                            template_id: template,
+                            paper,
+                            font_size: 10.5,
+                            pages: 1,
+                            initial_source: None,
+                            initial_jd: None,
+                        },
+                    )?;
+                    println!("{}", serde_json::to_string_pretty(&detail.meta).unwrap());
+                    Ok(0)
+                }
+                LibraryAction::Duplicate { id, title } => {
+                    let detail = duplicate_resume(&root, &id, title.as_deref())?;
+                    println!("{}", serde_json::to_string_pretty(&detail.meta).unwrap());
+                    Ok(0)
+                }
+                LibraryAction::Snapshot { id, label } => {
+                    let snap = create_snapshot(&root, &id, &label, "manual")?;
+                    println!("{}", serde_json::to_string_pretty(&snap).unwrap());
+                    Ok(0)
+                }
+                LibraryAction::Snapshots { id, json } => {
+                    let snaps = list_snapshots(&root, &id)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&snaps).unwrap());
+                    } else {
+                        for s in snaps {
+                            println!(
+                                "{:<26} [{:<11}] {:<20} {} ({} chars)",
+                                s.id, s.trigger, s.created_at, s.label, s.char_count
+                            );
+                        }
+                    }
+                    Ok(0)
+                }
+                LibraryAction::Diff { id, from, to, json } => {
+                    let diff = diff_resume_versions(&root, &id, &from, &to)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&diff).unwrap());
+                    } else {
+                        println!(
+                            "--- {}\n+++ {} (+{} / -{})",
+                            diff.from_label, diff.to_label, diff.insertions, diff.deletions
+                        );
+                        for line in &diff.lines {
+                            let prefix = match line.kind.as_str() {
+                                "insert" => '+',
+                                "delete" => '-',
+                                _ => ' ',
+                            };
+                            println!("{prefix}{}", line.text);
+                        }
+                    }
+                    Ok(0)
+                }
+                LibraryAction::Restore { id, snapshot } => {
+                    let detail = restore_snapshot(&root, &id, &snapshot)?;
+                    println!("{}", serde_json::to_string_pretty(&detail.meta).unwrap());
+                    Ok(0)
+                }
+                LibraryAction::Export { id, output } => {
+                    let out = export_resume_bundle(&root, &id, &output)?;
+                    println!("Exported bundle: {}", out.display());
+                    Ok(0)
+                }
+                LibraryAction::Docs { json } => {
+                    let docs = list_docs(&root)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&docs).unwrap());
+                    } else {
+                        for d in docs {
+                            println!(
+                                "{:<24} [{:<15}] {:<8} {} ({} B)",
+                                d.id, d.category, d.kind, d.title, d.bytes
+                            );
+                        }
+                    }
+                    Ok(0)
+                }
+                LibraryAction::ImportDoc {
+                    file,
+                    title,
+                    category,
+                    notes,
+                } => {
+                    let doc =
+                        import_doc_file(&root, &file, title.as_deref(), &category, &notes, &[])?;
+                    println!("{}", serde_json::to_string_pretty(&doc).unwrap());
+                    Ok(0)
+                }
+                LibraryAction::DeleteDoc { id } => {
+                    delete_doc(&root, &id)?;
+                    println!("Deleted document: {id}");
+                    Ok(0)
+                }
+            }
         }
     }
 }

@@ -13,7 +13,7 @@ use hayro_interpret::{
 };
 use hayro_syntax::Pdf;
 use kurbo::{BezPath, Rect};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
 
 use crate::logos::sha256_hex;
@@ -24,14 +24,14 @@ pub fn normalize_text(text: &str) -> String {
         .collect()
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TextDifference {
-    pub kind: &'static str,
+    pub kind: String,
     pub expected: String,
     pub actual: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TextComparison {
     pub exact_text_match: bool,
     pub expected_characters: usize,
@@ -68,19 +68,19 @@ pub fn compare_text(expected: &str, actual: &str) -> TextComparison {
         }
         if !del_buf.is_empty() && !ins_buf.is_empty() {
             differences.push(TextDifference {
-                kind: "replace",
+                kind: "replace".to_string(),
                 expected: del_buf,
                 actual: ins_buf,
             });
         } else if !del_buf.is_empty() {
             differences.push(TextDifference {
-                kind: "delete",
+                kind: "delete".to_string(),
                 expected: del_buf,
                 actual: String::new(),
             });
         } else if !ins_buf.is_empty() {
             differences.push(TextDifference {
-                kind: "insert",
+                kind: "insert".to_string(),
                 expected: String::new(),
                 actual: ins_buf,
             });
@@ -95,14 +95,14 @@ pub fn compare_text(expected: &str, actual: &str) -> TextComparison {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PageSizeInfo {
     pub page: usize,
     pub width_pt: f64,
     pub height_pt: f64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutOfBoundsGlyph {
     pub page: usize,
     pub text: String,
@@ -110,7 +110,7 @@ pub struct OutOfBoundsGlyph {
     pub bbox: [f64; 4],
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VerificationReport {
     pub exact_text_match: bool,
     pub expected_characters: usize,
