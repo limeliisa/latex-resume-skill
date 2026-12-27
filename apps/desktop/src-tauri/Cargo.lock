@@ -2121,7 +2121,7 @@ dependencies = [
 
 [[package]]
 name = "latex-resume-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "flate2",
  "hayro",
@@ -2147,7 +2147,7 @@ dependencies = [
 
 [[package]]
 name = "latex-resume-desktop"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64 0.22.1",
  "latex-resume-core",

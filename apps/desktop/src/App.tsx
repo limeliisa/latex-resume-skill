@@ -75,14 +75,14 @@ const DEFAULT_PREFERENCES: DesktopPreferences = {
 };
 
 const DEMO_BOOTSTRAP: BootstrapPayload = {
-  version: '0.8.0',
+  version: '0.9.0',
   library_root: 'private/library',
   skill_dir: 'skills/latex-resume',
   preferences: DEFAULT_PREFERENCES,
   doctor: {
     ready: true,
     runtime: 'browser-preview-mock',
-    version: '0.8.0',
+    version: '0.9.0',
     skill_dir: 'skills/latex-resume',
     workspace: '.',
     engine: 'tectonic',
