@@ -665,6 +665,7 @@ export function QuickSwitcherModal({
   activeResumeId,
   onSelectResume,
   onNewResume,
+  onImportResume,
   onSnapshot,
   onClose,
 }: {
@@ -672,6 +673,7 @@ export function QuickSwitcherModal({
   activeResumeId: string | null;
   onSelectResume: (id: string) => void;
   onNewResume: () => void;
+  onImportResume: () => void;
   onSnapshot: () => void;
   onClose: () => void;
 }) {
@@ -767,6 +769,15 @@ export function QuickSwitcherModal({
             </button>
             <button
               className="btn"
+              onClick={() => {
+                onClose();
+                onImportResume();
+              }}
+            >
+              <FileUp size={13} /> 导入简历
+            </button>
+            <button
+              className="btn"
               disabled={!activeResumeId}
               onClick={() => {
                 onClose();
@@ -790,7 +801,7 @@ export function ImportResumeModal({
 }: {
   templates: TemplateApiItem[];
   onClose: () => void;
-  onImport: (req: ImportResumeRequest) => Promise<void>;
+  onImport: (req: ImportResumeRequest) => Promise<string | null>;
 }) {
   const [sourcePath, setSourcePath] = useState('');
   const [title, setTitle] = useState('');
@@ -801,6 +812,7 @@ export function ImportResumeModal({
   const [paper, setPaper] = useState('');
   const [archiveOriginal, setArchiveOriginal] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const pickFile = async () => {
     if (!isTauriRuntime()) return;
@@ -808,20 +820,27 @@ export function ImportResumeModal({
       multiple: false,
       filters: [{ name: '已有简历 (.md / .pdf / .txt)', extensions: ['md', 'markdown', 'pdf', 'txt'] }],
     });
-    if (picked && !Array.isArray(picked)) setSourcePath(picked);
+    if (picked && !Array.isArray(picked)) {
+      setSourcePath(picked);
+      setErrorMsg(null);
+    }
   };
 
   const pickFolder = async () => {
     if (!isTauriRuntime()) return;
     const picked = await openDialog({ directory: true, multiple: false });
-    if (picked && !Array.isArray(picked)) setSourcePath(picked);
+    if (picked && !Array.isArray(picked)) {
+      setSourcePath(picked);
+      setErrorMsg(null);
+    }
   };
 
   const handleSubmit = async () => {
     if (!sourcePath.trim() || submitting) return;
     setSubmitting(true);
+    setErrorMsg(null);
     try {
-      await onImport({
+      const err = await onImport({
         source_path: sourcePath.trim(),
         title: title.trim() || null,
         target_role: role.trim(),
@@ -831,7 +850,11 @@ export function ImportResumeModal({
         paper: paper || null,
         archive_original: archiveOriginal,
       });
-      onClose();
+      if (err) {
+        setErrorMsg(err);
+      } else {
+        onClose();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -948,6 +971,21 @@ export function ImportResumeModal({
                 导入 PDF 时自动将原文件归档至「资料中心」并与新简历关联
               </label>
             </div>
+
+            {errorMsg && (
+              <div
+                className="form-field full"
+                style={{
+                  background: 'var(--danger-soft)',
+                  color: 'var(--danger)',
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: 12,
+                }}
+              >
+                {errorMsg}
+              </div>
+            )}
           </div>
         </div>
         <div className="modal-foot">

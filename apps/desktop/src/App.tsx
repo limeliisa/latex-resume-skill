@@ -1156,7 +1156,7 @@ export default function App() {
           templates={templates}
           onClose={() => setShowImportModal(false)}
           onImport={async (req) => {
-            if (!isTauriRuntime()) return;
+            if (!isTauriRuntime()) return '当前处于浏览器预览模式，请在桌面端执行导入。';
             await flushPendingSave();
             try {
               const res = await desktopApi.importResume(req);
@@ -1173,8 +1173,9 @@ export default function App() {
               if (doctor?.ready && res.source_kind !== 'pdf') {
                 await runCompile(res.resume.meta.id);
               }
+              return null;
             } catch (err) {
-              flash('danger', `导入失败：${err instanceof Error ? err.message : String(err)}`);
+              return err instanceof Error ? err.message : String(err);
             }
           }}
         />
@@ -1194,6 +1195,7 @@ export default function App() {
           activeResumeId={activeResume?.meta.id || null}
           onSelectResume={(id) => void handleSelectResume(id)}
           onNewResume={() => setShowNewModal(true)}
+          onImportResume={() => setShowImportModal(true)}
           onSnapshot={() => void handleQuickSnapshot()}
           onClose={() => setShowQuickSwitcher(false)}
         />
