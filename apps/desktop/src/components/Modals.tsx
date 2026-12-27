@@ -298,6 +298,20 @@ export function TemplateDrawerModal({
                     {t.category_label} · {t.layout.columns === 2 ? '双栏' : '单栏'} ·{' '}
                     {formatFontKind(t.layout.english_font)}
                   </span>
+                  {t.description && (
+                    <span
+                      title={t.description}
+                      style={{
+                        fontSize: 11,
+                        color: 'var(--ink-muted)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {t.description}
+                    </span>
+                  )}
                   <div className="tag-row" style={{ marginTop: 4 }}>
                     <span className="mini-tag" title="姓名标题 / 章节标题字号">
                       {t.layout.name_size}/{t.layout.section_size}pt

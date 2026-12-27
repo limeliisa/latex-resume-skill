@@ -21,12 +21,24 @@ For the bundled flow, Markdown (`resume.md`) is content authority and `assets/te
 
 `doctor` reports structured JSON readiness (TeX engine, static Noto Sans SC fonts, template count, logo count). `setup` installs missing user-local Tectonic and builds static Regular/Bold Noto fonts in pure Rust — zero `.venv`, zero `pip`, zero `PyMuPDF`. See [environment.md](environment.md) for platform fallbacks.
 
-## 3. Lint, generate, and compile
+## 3. Lint, evidence audit, JD match, and compile
 
-Run static pre-flight checks first to catch syntax errors, unknown logo IDs, leftover placeholders, and overly dense single-page drafts in milliseconds:
+Run static pre-flight checks first to catch syntax errors, unknown logo IDs, leftover placeholders, unbacked numeric claims against `evidence.md`, and overly dense single-page drafts in milliseconds:
 
 ```sh
-./target/release/latex-resume lint --source private/candidate/resume.md --template classic
+./target/release/latex-resume lint \
+  --source private/candidate/resume.md \
+  --evidence private/candidate/evidence.md \
+  --template classic
+```
+
+When targeting a specific job description, score bilingual keyword coverage and quantified-bullet density offline (pass `--fail-under <score>` for CI gating), and clone tailored variants or back up the entire shared library with SHA-256 verification:
+
+```sh
+./target/release/latex-resume match --source private/candidate/resume.md --jd private/candidate/jd.txt
+./target/release/latex-resume library tailor --from <base-id> --title "目标岗位定制版" --jd private/candidate/jd.txt
+./target/release/latex-resume library diff-resumes --left <base-id> --right <tailored-id>
+./target/release/latex-resume library backup --output private/library-backup.zip
 ```
 
 Then compile, verify, and render page PNGs in one in-process Rust call:
