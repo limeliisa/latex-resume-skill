@@ -158,6 +158,20 @@ pub struct SaveResumeRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TailorResumeRequest {
+    pub source_id: String,
+    pub title: String,
+    #[serde(default)]
+    pub target_role: String,
+    #[serde(default)]
+    pub company: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub jd: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiffLine {
     pub kind: String, // "equal" | "insert" | "delete"
     pub old_line: Option<usize>,
@@ -984,16 +998,15 @@ fn load_version_text(
     Ok((label, text))
 }
 
-pub fn diff_resume_versions(
-    library_root: &Path,
-    id: &str,
+fn build_line_diff(
     from_ref: &str,
     to_ref: &str,
-) -> Result<DiffResult, String> {
-    let (from_label, from_text) = load_version_text(library_root, id, from_ref)?;
-    let (to_label, to_text) = load_version_text(library_root, id, to_ref)?;
-
-    let diff = TextDiff::from_lines(&from_text, &to_text);
+    from_label: String,
+    to_label: String,
+    from_text: &str,
+    to_text: &str,
+) -> DiffResult {
+    let diff = TextDiff::from_lines(from_text, to_text);
     let mut lines = Vec::new();
     let mut insertions = 0usize;
     let mut deletions = 0usize;
@@ -1017,7 +1030,7 @@ pub fn diff_resume_versions(
         });
     }
 
-    Ok(DiffResult {
+    DiffResult {
         from_ref: from_ref.to_string(),
         to_ref: to_ref.to_string(),
         from_label,
@@ -1025,7 +1038,107 @@ pub fn diff_resume_versions(
         insertions,
         deletions,
         lines,
-    })
+    }
+}
+
+pub fn diff_resume_versions(
+    library_root: &Path,
+    id: &str,
+    from_ref: &str,
+    to_ref: &str,
+) -> Result<DiffResult, String> {
+    let (from_label, from_text) = load_version_text(library_root, id, from_ref)?;
+    let (to_label, to_text) = load_version_text(library_root, id, to_ref)?;
+    Ok(build_line_diff(
+        from_ref,
+        to_ref,
+        from_label,
+        to_label,
+        &from_text,
+        &to_text,
+    ))
+}
+
+/// Compare the current `resume.md` of any two resumes stored in the local library.
+pub fn diff_two_resumes(
+    library_root: &Path,
+    left_id: &str,
+    right_id: &str,
+) -> Result<DiffResult, String> {
+    if left_id.trim() == right_id.trim() {
+        return Err(
+            "Cannot diff a resume against itself; use snapshot diff (diff_resume_versions) instead"
+                .to_string(),
+        );
+    }
+    let left = get_resume(library_root, left_id)?;
+    let right = get_resume(library_root, right_id)?;
+    Ok(build_line_diff(
+        &left.meta.id,
+        &right.meta.id,
+        format!("{} ({})", left.meta.title, left.meta.id),
+        format!("{} ({})", right.meta.title, right.meta.id),
+        &left.source,
+        &right.source,
+    ))
+}
+
+/// Clone an existing resume as a role-tailored copy carrying its source, evidence ledger,
+/// template settings, and avatar while attaching a new target role/company/tags and JD.
+pub fn tailor_resume_from_base(
+    library_root: &Path,
+    skill_dir: &Path,
+    req: TailorResumeRequest,
+) -> Result<ResumeDetail, String> {
+    let title = req.title.trim().to_string();
+    if title.is_empty() || title.len() > 120 {
+        return Err("Tailored resume title must be 1–120 characters".to_string());
+    }
+    let base = get_resume(library_root, &req.source_id)?;
+    let duplicated = duplicate_resume(library_root, &req.source_id, Some(&title))?;
+    let mut merged_tags = base.meta.tags.clone();
+    for tag in req.tags {
+        let trimmed = tag.trim();
+        if !trimmed.is_empty()
+            && !merged_tags
+                .iter()
+                .any(|t| t.eq_ignore_ascii_case(trimmed))
+        {
+            merged_tags.push(trimmed.to_string());
+        }
+    }
+    let _ = update_resume_meta(
+        library_root,
+        skill_dir,
+        &duplicated.meta.id,
+        UpdateResumeMetaRequest {
+            title: Some(title),
+            target_role: Some(req.target_role.trim().to_string()),
+            company: Some(req.company.trim().to_string()),
+            tags: Some(merged_tags),
+            ..Default::default()
+        },
+    )?;
+    if !req.jd.trim().is_empty() {
+        let _ = save_resume_content(
+            library_root,
+            &duplicated.meta.id,
+            SaveResumeRequest {
+                source: duplicated.source.clone(),
+                evidence: None,
+                jd: Some(req.jd.replace("\r\n", "\n")),
+                auto_snapshot: false,
+                snapshot_label: None,
+            },
+        )?;
+    }
+    let _ = create_snapshot(
+        library_root,
+        &duplicated.meta.id,
+        &format!("基于「{}」定制", base.meta.title),
+        "manual",
+    );
+    get_resume(library_root, &duplicated.meta.id)
 }
 
 pub fn restore_snapshot(

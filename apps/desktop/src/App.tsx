@@ -52,6 +52,7 @@ import {
   NewResumeModal,
   QuickSwitcherModal,
   SettingsModal,
+  TailorResumeModal,
   TemplateDrawerModal,
 } from './components/Modals';
 import { classifyShortcut, formatSnapshotLabel } from './lib/shortcuts';
@@ -217,7 +218,10 @@ export default function App() {
   const [showTemplates, setShowTemplates] = useState(false);
   const [showLogos, setShowLogos] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
-  const [diffModal, setDiffModal] = useState<DiffResult | null>(null);
+  const [diffModal, setDiffModal] = useState<{ diff: DiffResult; canRestore: boolean } | null>(
+    null
+  );
+  const [tailorBaseMeta, setTailorBaseMeta] = useState<ResumeMeta | null>(null);
   const [docPreviewModal, setDocPreviewModal] = useState<DocPreview | null>(null);
 
   const flash = useCallback((kind: 'ok' | 'danger' | 'neutral', text: string) => {
@@ -543,6 +547,7 @@ export default function App() {
         setShowTemplates(false);
         setShowLogos(false);
         setShowLinkModal(false);
+        setTailorBaseMeta(null);
         setDiffModal(null);
         setDocPreviewModal(null);
       }
@@ -869,6 +874,17 @@ export default function App() {
               flash('danger', err instanceof Error ? err.message : String(err));
             }
           }}
+          onTailorResume={(meta) => setTailorBaseMeta(meta)}
+          onCompareWithActive={async (otherId) => {
+            if (!activeResume || !isTauriRuntime()) return;
+            await flushPendingSave();
+            try {
+              const diff = await desktopApi.diffTwoResumes(otherId, activeResume.meta.id);
+              setDiffModal({ diff, canRestore: false });
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
           onDeleteResume={async (id) => {
             if (!isTauriRuntime()) return;
             if (activeResume?.meta.id === id || pendingDraftRef.current?.resumeId === id) {
@@ -910,7 +926,7 @@ export default function App() {
             if (!activeResume || !isTauriRuntime()) return;
             try {
               const diff = await desktopApi.diffVersions(activeResume.meta.id, snapshotId, 'current');
-              setDiffModal(diff);
+              setDiffModal({ diff, canRestore: true });
             } catch (err) {
               flash('danger', err instanceof Error ? err.message : String(err));
             }
@@ -1363,20 +1379,46 @@ export default function App() {
 
       {diffModal && activeResume && (
         <DiffModal
-          diff={diffModal}
-          onRestore={async () => {
-            if (!isTauriRuntime()) return;
-            const restored = await desktopApi.restoreSnapshot(
-              activeResume.meta.id,
-              diffModal.from_ref
-            );
-            setResumes(await desktopApi.listResumes());
-            await applyActiveResume(restored);
-            setDiffModal(null);
-            flash('ok', '已恢复所选历史快照');
-            if (doctor?.ready) await runCompile(restored.meta.id);
-          }}
+          diff={diffModal.diff}
+          onRestore={
+            diffModal.canRestore
+              ? async () => {
+                  if (!isTauriRuntime()) return;
+                  const restored = await desktopApi.restoreSnapshot(
+                    activeResume.meta.id,
+                    diffModal.diff.from_ref
+                  );
+                  setResumes(await desktopApi.listResumes());
+                  await applyActiveResume(restored);
+                  setDiffModal(null);
+                  flash('ok', '已恢复所选历史快照');
+                  if (doctor?.ready) await runCompile(restored.meta.id);
+                }
+              : undefined
+          }
           onClose={() => setDiffModal(null)}
+        />
+      )}
+
+      {tailorBaseMeta && (
+        <TailorResumeModal
+          baseMeta={tailorBaseMeta}
+          onClose={() => setTailorBaseMeta(null)}
+          onTailor={async (req) => {
+            if (!isTauriRuntime()) return;
+            if (activeResume?.meta.id === req.source_id) {
+              await flushPendingSave();
+            }
+            try {
+              const detail = await desktopApi.tailorResume(req);
+              setResumes(await desktopApi.listResumes());
+              await applyActiveResume(detail);
+              flash('ok', `已创建岗位定制版：${detail.meta.title}`);
+              if (doctor?.ready) await runCompile(detail.meta.id);
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
         />
       )}
 

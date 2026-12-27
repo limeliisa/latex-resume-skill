@@ -2,11 +2,12 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use latex_resume_core::library::{
-    CreateResumeRequest, SaveResumeRequest, UpdateDocMetaRequest, UpdateResumeMetaRequest,
-    create_resume, create_snapshot, delete_doc, delete_resume, diff_resume_versions,
-    duplicate_resume, ensure_library, export_resume_bundle, get_resume, import_doc_bytes,
-    import_doc_file, list_docs, list_resumes, list_snapshots, read_doc_preview, restore_snapshot,
-    save_resume_content, set_active_resume, update_doc_meta, update_resume_meta, validate_slug,
+    CreateResumeRequest, SaveResumeRequest, TailorResumeRequest, UpdateDocMetaRequest,
+    UpdateResumeMetaRequest, create_resume, create_snapshot, delete_doc, delete_resume,
+    diff_resume_versions, diff_two_resumes, duplicate_resume, ensure_library,
+    export_resume_bundle, get_resume, import_doc_bytes, import_doc_file, list_docs, list_resumes,
+    list_snapshots, read_doc_preview, restore_snapshot, save_resume_content, set_active_resume,
+    tailor_resume_from_base, update_doc_meta, update_resume_meta, validate_slug,
 };
 
 fn repo_root() -> PathBuf {
@@ -254,4 +255,56 @@ fn library_docs_hub_import_preview_and_security() {
     delete_doc(&root, &pdf_doc.id).unwrap();
     assert!(!preview_file.exists());
     assert_eq!(list_docs(&root).unwrap().len(), 1);
+}
+
+#[test]
+fn library_cross_resume_diff_and_tailor_workflow() {
+    let tmp = TempGuard(temp_dir("tailor-diff"));
+    let root = tmp.0.join("library");
+    ensure_library(&root, &skill_dir()).unwrap();
+
+    let tailored = tailor_resume_from_base(
+        &root,
+        &skill_dir(),
+        TailorResumeRequest {
+            source_id: "starter-zh".to_string(),
+            title: "量化研发定制版".to_string(),
+            target_role: "Quant Developer".to_string(),
+            company: "Alpha Fund".to_string(),
+            tags: vec!["quant".to_string(), "示例".to_string()],
+            jd: "Rust C++ low-latency matching engine".to_string(),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(tailored.meta.target_role, "Quant Developer");
+    assert_eq!(tailored.meta.company, "Alpha Fund");
+    assert!(tailored.jd.contains("low-latency"));
+    assert!(tailored.meta.tags.contains(&"quant".to_string()));
+    assert!(tailored.snapshots.iter().any(|s| s.label.contains("定制")));
+
+    // Edit tailored copy and diff against starter-zh
+    let updated_src = format!("{}\n- 新增低延迟撮合引擎优化成果。\n", tailored.source.trim_end());
+    save_resume_content(
+        &root,
+        &tailored.meta.id,
+        SaveResumeRequest {
+            source: updated_src,
+            evidence: None,
+            jd: None,
+            auto_snapshot: false,
+            snapshot_label: None,
+        },
+    )
+    .unwrap();
+
+    let diff = diff_two_resumes(&root, "starter-zh", &tailored.meta.id).unwrap();
+    assert_eq!(diff.from_ref, "starter-zh");
+    assert_eq!(diff.to_ref, tailored.meta.id);
+    assert!(diff.insertions >= 1);
+    assert!(diff.lines.iter().any(|l| l.kind == "insert" && l.text.contains("低延迟撮合引擎")));
+
+    // Self-diff should be rejected clearly
+    let self_err = diff_two_resumes(&root, "starter-zh", "starter-zh").unwrap_err();
+    assert!(self_err.contains("itself"), "unexpected error: {self_err}");
 }

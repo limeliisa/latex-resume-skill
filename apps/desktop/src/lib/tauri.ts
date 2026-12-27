@@ -275,6 +275,15 @@ export interface PlaceholderHit {
   context: string;
 }
 
+export interface TailorResumeRequest {
+  source_id: string;
+  title: string;
+  target_role?: string;
+  company?: string;
+  tags?: string[];
+  jd?: string;
+}
+
 export interface EvidenceAuditReport {
   evidence_provided: boolean;
   total_claims: number;
@@ -369,6 +378,19 @@ export const desktopApi = {
     invoke<SnapshotMeta>('create_resume_snapshot', { id, label }),
   diffVersions: (id: string, fromRef: string, toRef: string) =>
     invoke<DiffResult>('diff_library_versions', { id, fromRef, toRef }),
+  diffTwoResumes: (leftId: string, rightId: string) =>
+    invoke<DiffResult>('diff_two_library_resumes', { leftId, rightId }),
+  tailorResume: (req: TailorResumeRequest) =>
+    invoke<ResumeDetail>('tailor_library_resume', {
+      req: {
+        source_id: req.source_id,
+        title: req.title,
+        target_role: req.target_role ?? '',
+        company: req.company ?? '',
+        tags: req.tags ?? [],
+        jd: req.jd ?? '',
+      },
+    }),
   restoreSnapshot: (id: string, snapshotId: string) =>
     invoke<ResumeDetail>('restore_resume_snapshot', { id, snapshotId }),
   lintSource: (source: string, templateId: string, fontSize: number, paper: string) =>
