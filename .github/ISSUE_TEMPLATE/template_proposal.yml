@@ -1,0 +1,36 @@
+name: Template Proposal / 简历模板提案
+description: 建议新增或优化内置 LaTeX 简历模板样式
+title: "feat(templates): "
+labels: ["enhancement", "templates"]
+body:
+  - type: input
+    id: template_name
+    attributes:
+      label: 模板名称与适用行业 / Template Name & Domain
+      placeholder: 例如：product-manager（互联网产品经理）或 biomedical-cv（生物医学学术）
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: 模板分类 / Category
+      options:
+        - finance（金融 / 量化）
+        - academic（学术 / 研究）
+        - general（通用 / 工程）
+    validations:
+      required: true
+  - type: textarea
+    id: layout_spec
+    attributes:
+      label: 版式与排版特征 / Layout & Typography Details
+      description: 说明页眉对齐、栏数、节标题样式、配色层级、字号与纸张（A4 / Letter）需求。
+    validations:
+      required: true
+  - type: textarea
+    id: license_boundary
+    attributes:
+      label: 灵感来源与许可边界 / Attribution & License
+      description: 如参考了公开开源模板，请注明仓库地址与许可证（需兼容 MIT，禁止直接复制受限模板或他人真实简历）。
+    validations:
+      required: true

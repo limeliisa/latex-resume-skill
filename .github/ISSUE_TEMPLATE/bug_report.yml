@@ -1,0 +1,56 @@
+name: Bug Report / 缺陷反馈
+description: 反馈构建失败、PDF 校验误报、排版溢出、编辑器异常或跨平台兼容问题
+title: "fix(<scope>): "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！**切勿粘贴任何真实个人简历、联系方式或隐私截图**，请使用虚构文本提供最小复现样例。
+  - type: dropdown
+    id: component
+    attributes:
+      label: 受影响模块 / Component
+      options:
+        - Rust Core CLI (build / verify / setup / fonts / logos)
+        - Templates & LaTeX Typography
+        - Visual Editor (Tiptap frontend / preview server)
+        - Skill Instructions & References
+        - CI / Cross-platform Packaging
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述 / Summary
+      description: 清晰描述实际现象与预期行为。
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 最小复现步骤与样例 / Minimal Reproduction
+      description: 提供触发命令及虚构的最小 Markdown / TeX 片段。
+      placeholder: |
+        1. 运行命令：...
+        2. 输入文件（虚构内容）：...
+        3. 报错输出或 verification.json 摘录：...
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 运行环境 / Environment
+      placeholder: |
+        - OS: macOS / Ubuntu / Windows
+        - Commit / Release: v0.7.0
+        - Toolchain (`latex-resume doctor` 输出): ...
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私确认 / Privacy Check
+      options:
+        - label: 我已确认以上复现材料与截图不包含真实个人隐私信息。
+          required: true

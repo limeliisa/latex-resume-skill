@@ -1,0 +1,38 @@
+name: Feature Request / RFC（功能建议与架构提案）
+description: 提出新功能、架构重构或 Skill 工作流改进方案
+title: "[RFC] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 背景与动机 / Motivation
+      description: 当前使用中遇到什么痛点？为什么要做这项改动？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 设计方案与边界 / Proposal & Non-Goals
+      description: 说明核心改动思路、保持不变的边界（如 LaTeX 权威性、隐私与安全约束）以及替代方案取舍。
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: 兼容性与依赖影响 / Compatibility & Dependencies
+      description: 是否涉及破坏性变更、新依赖（需说明开源许可证）或 CLI/文件格式迁移？
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准 / Acceptance Criteria
+      description: 列出可证伪的测试、三平台构建与视觉检查标准。
+      placeholder: |
+        - [ ] 单元测试与集成测试覆盖
+        - [ ] 全量模板/样例验证通过
+        - [ ] 逐页 PNG 视觉复核无异常
+        - [ ] 文档与 CHANGELOG 同步更新
+    validations:
+      required: true

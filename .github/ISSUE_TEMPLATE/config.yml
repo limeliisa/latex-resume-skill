@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability / 安全漏洞私密报告
+    url: https://github.com/passionworkeer/latex-resume-skill/security/advisories/new
+    about: 请勿在公开 Issue 中披露未修复的安全漏洞，请使用私密安全报告通道。
+  - name: Contributing Guide / 贡献指南
+    url: https://github.com/passionworkeer/latex-resume-skill/blob/main/CONTRIBUTING.md
+    about: 提交 Issue 或 Pull Request 前请先阅读开源协作规范与本地验证门禁。
