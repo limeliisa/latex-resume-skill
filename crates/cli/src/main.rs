@@ -5,6 +5,9 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 
 use latex_resume::ats::analyze_ats_match;
+use latex_resume::backup::{
+    ConflictStrategy, export_library_backup, restore_library_backup, verify_library_backup,
+};
 use latex_resume::build::{
     BuildOptions, DEFAULT_BUILD_TIMEOUT_SECS, DEFAULT_PREVIEW_DPI, DEFAULT_TECTONIC_BUNDLE,
     EngineChoice, build_resume,
@@ -349,6 +352,30 @@ enum LibraryAction {
         /// Skip archiving the original PDF into the Personal Docs Hub
         #[arg(long)]
         no_archive: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export the entire Resume Library & Docs Hub into a SHA-256 verified portable ZIP backup
+    Backup {
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read-only integrity & SHA-256 verification of a Resume Library backup ZIP
+    VerifyBackup {
+        #[arg(long)]
+        input: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Verify and non-destructively restore a Resume Library backup ZIP
+    RestoreBackup {
+        #[arg(long)]
+        input: PathBuf,
+        /// Conflict policy when a resume ID already exists: skip or rename
+        #[arg(long, default_value = "skip")]
+        strategy: String,
         #[arg(long)]
         json: bool,
     },
@@ -863,6 +890,62 @@ fn run() -> Result<i32, String> {
                         for w in &result.warnings {
                             println!("Note: {w}");
                         }
+                    }
+                    Ok(0)
+                }
+                LibraryAction::Backup { output, json } => {
+                    let report = export_library_backup(&root, &output)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&report).unwrap());
+                    } else {
+                        println!(
+                            "Backed up {} resumes + {} docs ({} files, {} B) -> {} (SHA-256: {})",
+                            report.resume_count,
+                            report.doc_count,
+                            report.total_files,
+                            report.total_bytes,
+                            report.output_path,
+                            &report.archive_sha256[..16]
+                        );
+                    }
+                    Ok(0)
+                }
+                LibraryAction::VerifyBackup { input, json } => {
+                    let manifest = verify_library_backup(&input)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&manifest).unwrap());
+                    } else {
+                        println!(
+                            "Backup OK (schema v{}, app v{}, {} resumes, {} docs, {} verified files, created {})",
+                            manifest.schema_version,
+                            manifest.app_version,
+                            manifest.resume_ids.len(),
+                            manifest.doc_ids.len(),
+                            manifest.files.len(),
+                            manifest.created_at
+                        );
+                    }
+                    Ok(0)
+                }
+                LibraryAction::RestoreBackup {
+                    input,
+                    strategy,
+                    json,
+                } => {
+                    let policy = ConflictStrategy::parse(&strategy)?;
+                    let report = restore_library_backup(&root, &skill_dir, &input, policy)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&report).unwrap());
+                    } else {
+                        println!(
+                            "Verified {} files | restored={} renamed={} skipped={} | docs restored={} skipped={}",
+                            report.verified_files,
+                            report.restored_resumes.len(),
+                            report.renamed_resumes.len(),
+                            report.skipped_resumes.len(),
+                            report.restored_docs,
+                            report.skipped_docs
+                        );
                     }
                     Ok(0)
                 }
