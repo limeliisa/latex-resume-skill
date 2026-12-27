@@ -6,7 +6,7 @@ use clap::{Parser, Subcommand};
 
 use latex_resume::ats::analyze_ats_match;
 use latex_resume::backup::{
-    ConflictStrategy, export_library_backup, restore_library_backup,
+    ConflictStrategy, export_library_backup, restore_library_backup, verify_library_backup,
 };
 use latex_resume::build::{
     BuildOptions, DEFAULT_BUILD_TIMEOUT_SECS, DEFAULT_PREVIEW_DPI, DEFAULT_TECTONIC_BUNDLE,
@@ -359,6 +359,13 @@ enum LibraryAction {
     Backup {
         #[arg(long)]
         output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read-only integrity & SHA-256 verification of a Resume Library backup ZIP
+    VerifyBackup {
+        #[arg(long)]
+        input: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -899,6 +906,23 @@ fn run() -> Result<i32, String> {
                             report.total_bytes,
                             report.output_path,
                             &report.archive_sha256[..16]
+                        );
+                    }
+                    Ok(0)
+                }
+                LibraryAction::VerifyBackup { input, json } => {
+                    let manifest = verify_library_backup(&input)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&manifest).unwrap());
+                    } else {
+                        println!(
+                            "Backup OK (schema v{}, app v{}, {} resumes, {} docs, {} verified files, created {})",
+                            manifest.schema_version,
+                            manifest.app_version,
+                            manifest.resume_ids.len(),
+                            manifest.doc_ids.len(),
+                            manifest.files.len(),
+                            manifest.created_at
                         );
                     }
                     Ok(0)

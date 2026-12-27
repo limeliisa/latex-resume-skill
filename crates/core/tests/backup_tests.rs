@@ -147,4 +147,20 @@ fn backup_verify_rejects_zip_slip_and_sha256_tampering() {
     }
     let err = verify_library_backup(&tampered_zip).unwrap_err();
     assert!(err.contains("SHA-256"), "expected SHA-256 mismatch error, got: {err}");
+
+    // 3. Unmanifested extra file smuggled into archive
+    let extra_zip = tmp.0.join("unmanifested.zip");
+    {
+        let mut zw = ZipWriter::new(File::create(&extra_zip).unwrap());
+        zw.start_file("library.json", opts).unwrap();
+        zw.write_all(b"{}").unwrap();
+        zw.start_file("backup-manifest.json", opts).unwrap();
+        zw.write_all(br#"{"schema_version":1,"created_at":"2026-01-01T00:00:00Z","app_version":"0.8.0","resume_ids":[],"doc_ids":[],"files":[]}"#).unwrap();
+        zw.finish().unwrap();
+    }
+    let extra_err = verify_library_backup(&extra_zip).unwrap_err();
+    assert!(
+        extra_err.contains("Unmanifested"),
+        "expected unmanifested file rejection, got: {extra_err}"
+    );
 }

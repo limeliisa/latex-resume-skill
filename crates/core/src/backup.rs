@@ -305,9 +305,13 @@ pub fn verify_library_backup(zip_path: &Path) -> Result<BackupManifest, String> 
         ));
     }
 
+    let mut manifest_names = BTreeSet::new();
     let mut total_bytes: u64 = 0;
     for entry in &manifest.files {
         validate_archive_rel_path(&entry.path)?;
+        if !manifest_names.insert(entry.path.clone()) {
+            return Err(format!("Duplicate manifest entry: {}", entry.path));
+        }
         let mut zf = archive
             .by_name(&entry.path)
             .map_err(|_| format!("Backup missing manifest file: {}", entry.path))?;
@@ -333,6 +337,12 @@ pub fn verify_library_backup(zip_path: &Path) -> Result<BackupManifest, String> 
                 "SHA-256 integrity check failed for {}",
                 entry.path
             ));
+        }
+    }
+
+    for name in &archive_names {
+        if name != MANIFEST_NAME && !manifest_names.contains(name) {
+            return Err(format!("Unmanifested file found in backup archive: {name}"));
         }
     }
 
@@ -470,10 +480,19 @@ pub fn restore_library_backup(
     };
 
     let mut allowed_doc_files: BTreeSet<String> = BTreeSet::new();
-    for doc in backup_docs {
+    for mut doc in backup_docs {
         if existing_doc_ids.contains(&doc.id) {
             skipped_docs += 1;
         } else {
+            // Remap linked_resume_ids if any linked resume was renamed during restore
+            doc.linked_resume_ids = doc
+                .linked_resume_ids
+                .into_iter()
+                .map(|orig| match resume_target_map.get(&orig) {
+                    Some(Some(new_id)) => new_id.clone(),
+                    _ => orig,
+                })
+                .collect();
             allowed_doc_files.insert(format!("docs/files/{}", doc.filename));
             existing_docs.push(doc);
             restored_docs += 1;
