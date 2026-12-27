@@ -110,3 +110,25 @@
 - **视觉复核**：人工检查了刷新后的公开交付图（`examples/example-{zh,en,logos}.png`）、`minimal` / `two-column` 中英文整页渲染、带头像与 `band`/`double` 节标题样式及新版缩略图，均无截断、重叠或字距异常。
 - **范围说明**：以上为本机 macOS ARM64 实测结果；Ubuntu / macOS / Windows 三平台 GitHub Actions 结果以对应 PR / 提交的云端运行记录为准。
 
+## v0.8.0 — Tauri v2 跨平台桌面工作台、本地简历与资料库
+
+验证日期：2026-12-27。本地环境：macOS ARM64、Rust 1.99.1（Workspace MSRV 1.92 / Desktop MSRV 1.94）、Node 22、Tauri CLI 2.x。
+
+- **Workspace 与本地简历库回归**：
+  - `cargo clippy --workspace --all-targets -- -D warnings`：0 警告、0 错误。
+  - `cargo test --workspace --locked`：13/13 通过（11 项核心/模板/字体/预览测试 + 2 项简历库 CRUD/快照去重/Diff/安全回滚/ZIP 导出/非激活删除保活/资料中心 PDF 预览与恶意输入拒绝集成测试）。
+  - 根目录 `cargo build --release` 保持零 GUI 依赖，继续产出独立无头 CLI 二进制。
+- **Tauri v2 桌面端与现代化三栏前端**：
+  - `cd apps/desktop && npm test`：6/6 通过（`markdownBridge` 语义往返/安全拦截/布局度量 + `shortcuts` 快捷键分类/IME 组合忽略/标签去重/快切排序）。
+  - `cd apps/desktop && npm run build`（`tsc --noEmit && vite build`）：0 类型错误、0 chunk 体积告警（通过 `manualChunks` 拆分后主入口为 63.0 kB / gzip 20.1 kB）。
+  - `cd apps/desktop/src-tauri && cargo clippy --all-targets -- -D warnings && cargo test --locked`：0 警告，路径沙箱单测 `preview_path_sandbox_rejects_outside_roots` 通过。
+  - 本地 macOS ARM64 原生打包（`CI=true npx tauri build --bundles app,dmg`）：成功生成 `LaTeX Resume Studio.app`（**18.26 MiB**）与 `LaTeX Resume Studio_0.8.0_aarch64.dmg`（**8.39 MiB**），核对 `Contents/Resources/skills/latex-resume/` 完整包含 `SKILL.md`、20 套模板、43 枚图标与衬线字体。
+  - 依赖许可核查：桌面端全部 116 个 npm 包均为宽松许可（MIT / Apache-2.0 / BSD / ISC / CC-BY-4.0），0 漏洞。
+- **三平台桌面安装包云端 CI（`.github/workflows/desktop.yml`）**：
+  - GitHub Actions 实测（PR #22 run `52109991213`、PR #24 run `52112949518`）全部三平台通过：
+    - `ubuntu-latest`（Linux x64）：生成 `.deb` 安装包（约 8.5 MiB）。
+    - `macos-latest`（macOS ARM64）：生成 `.dmg`（约 8.4 MiB）与 `.app.zip`。
+    - `windows-latest`（Windows x64）：生成 NSIS `LaTeX-Resume-Studio_0.8.0_x64-setup.exe`（5.86 MiB）与 WiX `LaTeX-Resume-Studio_0.8.0_x64_en-US.msi`（8.10 MiB）。
+  - 全部产物名已将空格规范为 `-` 并生成统一两空格 LF 格式 `SHA256SUMS`。
+- **范围说明**：本机未实机安装运行 Windows/Linux 图形桌面窗口（其编译、测试与安装包生成由 GitHub Actions `windows-latest` / `ubuntu-latest` 验证），三端 Release 安装包状态以 `v0.8.0` Tag 触发的最终云端构建产物为准。
+

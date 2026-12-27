@@ -3,7 +3,7 @@ name: latex-resume
 description: Evidence-based resume writing, JD tailoring, LaTeX typesetting, and PDF/image template reconstruction powered by a lightweight pure-Rust core. Use when reviewing or improving resumes (改简历/润色简历/针对 JD 定制简历/ATS 优化), conducting STAR/XYZ project-background interviews, building verified LaTeX PDF resumes across 20 templates (A4 / US Letter), launching the local visual editor, or recreating editable LaTeX from an uploaded resume screenshot or PDF.
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
   runtime: "rust-native"
 ---
 
@@ -20,7 +20,8 @@ Select the workflow that matches the user's request (combine modes when needed):
 | Improve bullets, interview gaps, tailor to JD | **Content & JD Tailoring** | [content-interview.md](references/content-interview.md), [job-tailoring.md](references/job-tailoring.md) | `latex-resume init` → `lint` | Evidence ledger + zero fabrication |
 | Build PDF/PNG from Markdown resume | **Bundled Build** | [source-format.md](references/source-format.md), [workflow.md](references/workflow.md) | `latex-resume build` | `verification.json` passed + visual PNG review |
 | Choose/switch layout or paper size | **Template Selection** | [templates.md](references/templates.md) | `latex-resume templates` | Single-page (or target) fit + visual review |
-| User wants direct browser editing | **Visual Editor** | [editor.md](references/editor.md) | `latex-resume preview` | System default browser + verified revision export |
+| User wants direct browser or desktop editing | **Visual Editor / Desktop Studio** | [editor.md](references/editor.md) | `latex-resume preview` or **LaTeX Resume Studio** (`apps/desktop/`) | Verified revision export; shared file-first library |
+| Manage multiple resumes, snapshots, or work docs | **Resume Library & Docs Hub** | [workflow.md](references/workflow.md) | `latex-resume library list/create/snapshot/diff/restore/docs` | File-first local storage (`private/library`) |
 | Add brand/university/custom SVG or avatar | **Assets & Identity** | [logos.md](references/logos.md), [source-format.md](references/source-format.md) | `latex-resume logos` / `add-logo` | SVG allowlist + SHA-256 + visible text kept |
 | Recreate uploaded PNG/JPG/PDF resume | **Reference Reconstruction** | [reference-reconstruction.md](references/reference-reconstruction.md) | `latex-resume verify --forbid-raster-images` | Independent transcription + side-by-side comparison |
 | Check or install toolchain dependencies | **Environment Bootstrap** | [environment.md](references/environment.md) | `latex-resume doctor` / `setup` | Pure-Rust core + Tectonic/XeLaTeX + static Noto fonts |
@@ -69,6 +70,13 @@ Build the lightweight pure-Rust binary once from the repository root (`cargo bui
 
 # 4. Launch local visual editor (Tiptap + live LaTeX PDF preview)
 ./target/release/latex-resume preview --workspace private/editor
+
+# 5. Manage shared local Resume Library, version snapshots, and reference docs
+./target/release/latex-resume library list --query rust
+./target/release/latex-resume library create --title "后端架构师" --lang zh --template engineering --tag rust
+./target/release/latex-resume library snapshot --id <resume-id> --label "投递前里程碑"
+./target/release/latex-resume library diff --id <resume-id> --from <snapshot-id> --to current
+./target/release/latex-resume library docs import --file /path/to/old-resume.pdf --category original-resume
 ```
 
 ## Delivery checklist

@@ -46,3 +46,11 @@
 ## 前端维护
 
 前端源码位于仓库 `frontend/`；修改后在仓库根目录运行 `npm ci && npm run build && npm test`，将更新后的 `skills/latex-resume/assets/editor/bundle.js`、`bundle.css` 和 `THIRD_PARTY_NOTICES.md` 一并提交。
+
+## 桌面工作台（LaTeX Resume Studio，v0.8+）
+
+如果希望脱离浏览器、长期管理多岗位版本简历与个人工作文档，推荐使用基于 Tauri v2 + Rust 的跨平台桌面应用 **`LaTeX Resume Studio`**（源码位于 `apps/desktop/`，macOS `.dmg` / Windows `.exe` & `.msi` / Linux `.deb` 原生安装包见 GitHub Releases）：
+
+- **选型建议**：临时在 CLI / Agent 会话中单份简历可视化微调时使用 `latex-resume preview`；需要多简历管理、历史快照 Diff 回滚与个人资料文档中心时使用桌面工作台。
+- **共享本地简历库**：桌面端默认读写 `private/library`（或用户自定义目录），与 `latex-resume library` CLI 子命令及 Agent Skill 共享完全一致的目录结构（`resumes/<id>/{meta.json,resume.md,evidence.md,jd.md,snapshots/,build/}` 与 `docs/`），零本地 HTTP 端口。
+- **全局快捷键**：`Cmd/Ctrl+S` 立即保存并触发 LaTeX 预览，`Cmd/Ctrl+Shift+S` 创建带时间戳的手动里程碑快照，`Cmd/Ctrl+K` 呼出键盘快速切简历面板，`Esc` 关闭当前弹窗；点击顶部标题胶囊可直接编辑名称、目标岗位、公司与标签。
