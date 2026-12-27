@@ -1177,6 +1177,7 @@ export default function App() {
       {showNewModal && (
         <NewResumeModal
           templates={templates}
+          defaultPaper={preferences.default_paper}
           onClose={() => setShowNewModal(false)}
           onCreate={async (req) => {
             setShowNewModal(false);

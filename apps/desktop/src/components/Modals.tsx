@@ -27,10 +27,12 @@ import { filterResumesByQuery, parseTagInput } from '../lib/shortcuts';
 
 export function NewResumeModal({
   templates,
+  defaultPaper = 'a4',
   onClose,
   onCreate,
 }: {
   templates: TemplateApiItem[];
+  defaultPaper?: 'a4' | 'letter';
   onClose: () => void;
   onCreate: (req: {
     title: string;
@@ -48,7 +50,7 @@ export function NewResumeModal({
   const [tagsRaw, setTagsRaw] = useState('');
   const [lang, setLang] = useState('zh');
   const [templateId, setTemplateId] = useState(templates[0]?.id || 'classic');
-  const [paper, setPaper] = useState('a4');
+  const [paper, setPaper] = useState<string>(defaultPaper);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
