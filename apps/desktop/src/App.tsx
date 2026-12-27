@@ -43,6 +43,7 @@ import {
   DiffModal,
   DocViewerModal,
   EditMetaModal,
+  ImportResumeModal,
   LinkModal,
   LogoPickerModal,
   NewResumeModal,
@@ -195,6 +196,7 @@ export default function App() {
   const [buildError, setBuildError] = useState<string | null>(null);
 
   const [showNewModal, setShowNewModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [showEditMetaModal, setShowEditMetaModal] = useState(false);
   const [showQuickSwitcher, setShowQuickSwitcher] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -476,6 +478,7 @@ export default function App() {
       } else if (action === 'close-modals') {
         setShowQuickSwitcher(false);
         setShowEditMetaModal(false);
+        setShowImportModal(false);
         setShowNewModal(false);
         setShowTemplates(false);
         setShowLogos(false);
@@ -784,6 +787,7 @@ export default function App() {
           docs={docs}
           onSelectResume={(id) => void handleSelectResume(id)}
           onNewResume={() => setShowNewModal(true)}
+          onImportResume={() => setShowImportModal(true)}
           onDuplicateResume={async (id) => {
             if (!isTauriRuntime()) return;
             if (activeResume?.meta.id === id) {
@@ -1142,6 +1146,35 @@ export default function App() {
               if (doctor?.ready) await runCompile(detail.meta.id);
             } catch (err) {
               flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+        />
+      )}
+
+      {showImportModal && (
+        <ImportResumeModal
+          templates={templates}
+          onClose={() => setShowImportModal(false)}
+          onImport={async (req) => {
+            if (!isTauriRuntime()) return;
+            await flushPendingSave();
+            try {
+              const res = await desktopApi.importResume(req);
+              setResumes(await desktopApi.listResumes());
+              if (res.archived_doc_id) {
+                setDocs(await desktopApi.listDocs());
+              }
+              await applyActiveResume(res.resume);
+              if (res.source_kind === 'pdf' || res.source_kind === 'text') {
+                setEditMode('markdown');
+              }
+              const extra = res.warnings.length > 0 ? `（${res.warnings[0]}）` : '';
+              flash('ok', `已导入简历：${res.resume.meta.title}${extra}`);
+              if (doctor?.ready && res.source_kind !== 'pdf') {
+                await runCompile(res.resume.meta.id);
+              }
+            } catch (err) {
+              flash('danger', `导入失败：${err instanceof Error ? err.message : String(err)}`);
             }
           }}
         />

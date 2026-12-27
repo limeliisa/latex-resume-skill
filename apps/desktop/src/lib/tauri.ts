@@ -218,6 +218,24 @@ export interface AtsMatchReport {
   suggestions: string[];
 }
 
+export interface ImportResumeRequest {
+  source_path: string;
+  title?: string | null;
+  target_role?: string;
+  company?: string;
+  tags?: string[];
+  template_id?: string | null;
+  paper?: string | null;
+  archive_original?: boolean;
+}
+
+export interface ImportResumeResult {
+  resume: ResumeDetail;
+  source_kind: string;
+  archived_doc_id: string | null;
+  warnings: string[];
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
@@ -255,6 +273,19 @@ export const desktopApi = {
     }),
   duplicateResume: (id: string, newTitle?: string) =>
     invoke<ResumeDetail>('duplicate_library_resume', { id, newTitle: newTitle ?? null }),
+  importResume: (req: ImportResumeRequest) =>
+    invoke<ImportResumeResult>('import_library_resume', {
+      req: {
+        source_path: req.source_path,
+        title: req.title ?? null,
+        target_role: req.target_role ?? '',
+        company: req.company ?? '',
+        tags: req.tags ?? [],
+        template_id: req.template_id ?? null,
+        paper: req.paper ?? null,
+        archive_original: req.archive_original ?? true,
+      },
+    }),
   updateResumeMeta: (
     id: string,
     patch: {

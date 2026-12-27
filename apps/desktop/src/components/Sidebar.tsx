@@ -5,6 +5,7 @@ import {
   FileArchive,
   FileImage,
   FileText,
+  FileUp,
   FolderOpen,
   GitCompare,
   History,
@@ -24,6 +25,7 @@ interface SidebarProps {
   docs: LibraryDoc[];
   onSelectResume: (id: string) => void;
   onNewResume: () => void;
+  onImportResume: () => void;
   onDuplicateResume: (id: string) => void;
   onDeleteResume: (id: string) => void;
   onCreateSnapshot: (label: string) => void;
@@ -71,6 +73,7 @@ export function Sidebar({
   docs,
   onSelectResume,
   onNewResume,
+  onImportResume,
   onDuplicateResume,
   onDeleteResume,
   onCreateSnapshot,
@@ -150,6 +153,9 @@ export function Sidebar({
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
+            <button className="btn" onClick={onImportResume} title="导入已有 .md / .pdf / 旧工作区">
+              <FileUp size={13} />
+            </button>
             <button className="btn primary" onClick={onNewResume} title="新建简历">
               <Plus size={14} /> 新建
             </button>
