@@ -433,7 +433,13 @@ export const desktopApi = {
   getDocPreview: (docId: string) => invoke<DocPreview>('get_library_doc_preview', { docId }),
   updateDocMeta: (
     docId: string,
-    patch: { title?: string; category?: string; notes?: string; tags?: string[] }
+    patch: {
+      title?: string;
+      category?: string;
+      notes?: string;
+      tags?: string[];
+      linked_resume_ids?: string[];
+    }
   ) => invoke<LibraryDoc>('update_library_doc_meta', { docId, patch }),
   deleteDoc: (docId: string) => invoke<LibraryDoc[]>('delete_library_doc', { docId }),
   installCustomLogo: (filePath: string, id?: string) =>
