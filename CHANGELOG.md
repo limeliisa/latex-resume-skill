@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
+### Added
+- **Cargo Workspace 分层架构（PR #19）**：将纯 Rust 核心拆分为独立库 crate `crates/core`（`latex-resume-core`）与轻量 CLI crate `crates/cli`（`latex-resume`，默认工作区成员），桌面端与 CLI 共享同一套编译、模板、校验与渲染逻辑，同时保持根目录 `cargo build --release` 零 GUI 依赖。
+- **文件优先的本地简历库、版本快照与个人资料文档中心（PR #20）**：新增 `crates/core/src/library.rs` 与 `latex-resume library` CLI 子命令，支持多简历管理（`resume.md` / `evidence.md` / `jd.md`）、SHA-256 去重自动快照与手动里程碑快照、`similar` 行级 Unified Diff、带 `pre_restore` 保护的安全回滚、ZIP 归档导出，以及原始简历 PDF/图片/Markdown 资料导入与 `hayro` 首页预览渲染。
+- **Tauri v2 跨平台桌面工作台 `LaTeX Resume Studio`（PR #21）**：基于 Tauri v2 + Rust 后端（27 个 IPC 命令、零本地 HTTP 端口、只读包资源自动同步至可写 `app_data_dir/skill-runtime`、严格路径沙箱与原生态矢量图标）以及 React 19 + TypeScript + Tiptap 3.32 现代化三栏前端工作台，支持一键在系统文件管理器中打开本地简历库目录。
+- **桌面端快捷交互与草稿保护（PR #24）**：新增 `Cmd/Ctrl+S` 立即保存预览、`Cmd/Ctrl+Shift+S` 快捷里程碑快照、`Cmd/Ctrl+K` 键盘快速切换简历面板、`Esc` 关闭弹窗、防抖窗口内切换/复制/删除竞态保护及顶部简历元信息编辑弹窗。
+- **Windows / macOS / Linux 三端桌面安装包 CI 与自动发布（PR #22）**：新增 `.github/workflows/desktop.yml`，在三端自动执行前端与 Rust 校验并打包发布 Linux `.deb`、macOS `.dmg` / `.app.zip`、Windows NSIS `-setup.exe` / WiX `.msi` 与规范化 `SHA256SUMS-desktop.txt`。
+
+### Fixed
+- `crates/core/src/setup.rs` 的 `download_verified` 增加 4 次指数退避重试与 Windows 安全重命名回退，修复偶发 `HTTP 503` 导致的首次环境准备中断（PR #19）。
+- `delete_resume` 删除非当前激活简历时保留原有 `active_resume_id`，并补全 CLI `library list --query/--tag` 与 `library create --tag` 过滤能力（PR #20）。
+
 ## [0.7.0] - 2026-12-27
 
 ### Added
@@ -76,7 +89,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - 首个可验证的 LaTeX 简历 Agent Skill，支持中英文 Markdown 编译、全文逐字校验、字形越界检查与逐页 PNG 渲染。
 
-[Unreleased]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/passionworkeer/latex-resume-skill/releases/tag/v0.6.2
 [0.6.1]: https://github.com/passionworkeer/latex-resume-skill/releases/tag/v0.6.1
