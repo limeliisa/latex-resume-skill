@@ -244,9 +244,25 @@ export function Sidebar({
                   <span className="mini-tag">{r.paper.toUpperCase()}</span>
                   <span className="mini-tag">{r.snapshot_count} 版本</span>
                   {countLinkedDocs(docs, r.id) > 0 && (
-                    <span className="mini-tag" title="已关联到此简历的参考资料数量">
+                    <button
+                      type="button"
+                      className="mini-tag"
+                      style={{
+                        border: 'none',
+                        cursor: 'pointer',
+                        background: 'rgba(37, 99, 235, 0.12)',
+                        color: 'var(--accent)',
+                      }}
+                      title="点击切换到资料页并筛选此简历关联的参考文档"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectResume(r.id);
+                        setTab('docs');
+                        setOnlyLinkedDocs(true);
+                      }}
+                    >
                       {countLinkedDocs(docs, r.id)} 资料
-                    </span>
+                    </button>
                   )}
                   {r.last_build_passed === true && (
                     <span className="mini-tag" style={{ background: '#dcfce7', color: '#166534' }}>

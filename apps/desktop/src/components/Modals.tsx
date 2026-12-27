@@ -588,6 +588,7 @@ export function DocViewerModal({
   activeResumeTitle,
   isLinkedToActive,
   onToggleLinkActive,
+  onSaveDocMeta,
   onCopyToJd,
   onAppendEvidence,
   onClose,
@@ -596,6 +597,7 @@ export function DocViewerModal({
   activeResumeTitle?: string | null;
   isLinkedToActive?: boolean;
   onToggleLinkActive?: () => void;
+  onSaveDocMeta?: (patch: { notes: string; tags: string[] }) => Promise<void>;
   onCopyToJd: (text: string) => void;
   onAppendEvidence: (text: string) => void;
   onClose: () => void;
@@ -606,6 +608,20 @@ export function DocViewerModal({
   );
   const [selectedIdx, setSelectedIdx] = useState<number[]>([]);
   const [customSnippet, setCustomSnippet] = useState('');
+  const [notesDraft, setNotesDraft] = useState(preview.doc.notes || '');
+  const [tagsDraft, setTagsDraft] = useState(preview.doc.tags.join(', '));
+  const [savingMeta, setSavingMeta] = useState(false);
+
+  useEffect(() => {
+    setSelectedIdx([]);
+    setCustomSnippet('');
+    setNotesDraft(preview.doc.notes || '');
+    setTagsDraft(preview.doc.tags.join(', '));
+  }, [preview.doc.id, preview.doc.notes, preview.doc.tags]);
+
+  const metaDirty =
+    notesDraft.trim() !== (preview.doc.notes || '').trim() ||
+    parseTagInput(tagsDraft).join(',') !== preview.doc.tags.join(',');
 
   const toggleSegment = (idx: number) => {
     setSelectedIdx((prev) =>
@@ -619,6 +635,19 @@ export function DocViewerModal({
     if (customSnippet.trim()) parts.push(customSnippet.trim());
     return parts.join('\n');
   }, [selectedIdx, segments, customSnippet]);
+
+  const handleSaveMeta = async () => {
+    if (!onSaveDocMeta || savingMeta) return;
+    setSavingMeta(true);
+    try {
+      await onSaveDocMeta({
+        notes: notesDraft.trim(),
+        tags: parseTagInput(tagsDraft),
+      });
+    } finally {
+      setSavingMeta(false);
+    }
+  };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -651,6 +680,43 @@ export function DocViewerModal({
               ? ` · 已关联 ${preview.doc.linked_resume_ids.length} 份简历`
               : ''}
           </div>
+          {onSaveDocMeta && (
+            <div
+              style={{
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                padding: '8px 10px',
+                borderRadius: 6,
+                border: '1px solid var(--border)',
+                background: 'var(--surface-subtle)',
+              }}
+            >
+              <input
+                className="input"
+                style={{ flex: '1 1 200px', height: 28, fontSize: 12 }}
+                placeholder="备注说明（支持侧栏全文搜索）"
+                value={notesDraft}
+                onChange={(e) => setNotesDraft(e.target.value)}
+              />
+              <input
+                className="input"
+                style={{ flex: '1 1 160px', height: 28, fontSize: 12 }}
+                placeholder="标签，如：绩效, Rust, 论文"
+                value={tagsDraft}
+                onChange={(e) => setTagsDraft(e.target.value)}
+              />
+              <button
+                className="btn"
+                style={{ height: 28, fontSize: 12 }}
+                disabled={!metaDirty || savingMeta}
+                onClick={() => void handleSaveMeta()}
+              >
+                {savingMeta ? '保存中...' : '保存备注/标签'}
+              </button>
+            </div>
+          )}
           {preview.text_content !== null && (
             <>
               <pre

@@ -707,6 +707,26 @@ export default function App() {
     }
   };
 
+  const handleSaveDocMeta = async (docId: string, patch: { notes: string; tags: string[] }) => {
+    const target = docs.find((d) => d.id === docId);
+    if (!target) return;
+    if (!isTauriRuntime()) {
+      const updated = { ...target, notes: patch.notes, tags: patch.tags };
+      setDocs((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+      setDocPreviewModal((cur) => (cur && cur.doc.id === docId ? { ...cur, doc: updated } : cur));
+      flash('ok', '已更新资料备注与标签');
+      return;
+    }
+    try {
+      const updated = await desktopApi.updateDocMeta(docId, patch);
+      setDocs((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+      setDocPreviewModal((cur) => (cur && cur.doc.id === docId ? { ...cur, doc: updated } : cur));
+      flash('ok', `已更新「${updated.title}」的备注与标签`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleSetAvatar = async () => {
     if (!activeResume || !isTauriRuntime()) return;
     const picked = await openDialog({
@@ -1457,6 +1477,7 @@ export default function App() {
           onToggleLinkActive={
             activeResume ? () => void handleToggleLinkDoc(docPreviewModal.doc.id) : undefined
           }
+          onSaveDocMeta={(patch) => handleSaveDocMeta(docPreviewModal.doc.id, patch)}
           onCopyToJd={(text) => {
             setJd(text);
             setDocTab('jd');
