@@ -192,6 +192,32 @@ export interface SaveResponse {
   lint: LintReport;
 }
 
+export interface KeywordHit {
+  term: string;
+  canonical: string;
+  jd_count: number;
+  resume_count: number;
+  weight: number;
+}
+
+export interface AtsMatchReport {
+  jd_provided: boolean;
+  overall_score: number;
+  keyword_score: number;
+  quantified_ratio: number;
+  total_jd_keywords: number;
+  matched_count: number;
+  missing_count: number;
+  bullet_count: number;
+  quantified_bullet_count: number;
+  section_count: number;
+  section_titles: string[];
+  char_count: number;
+  matched_keywords: KeywordHit[];
+  missing_keywords: KeywordHit[];
+  suggestions: string[];
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
@@ -261,6 +287,8 @@ export const desktopApi = {
     invoke<ResumeDetail>('restore_resume_snapshot', { id, snapshotId }),
   lintSource: (source: string, templateId: string, fontSize: number, paper: string) =>
     invoke<LintReport>('lint_resume_source', { source, templateId, fontSize, paper }),
+  analyzeAts: (source: string, jd: string, topK?: number) =>
+    invoke<AtsMatchReport>('analyze_resume_ats', { source, jd, topK: topK ?? null }),
   compileResume: (id: string) => invoke<BuildResponse>('compile_library_resume', { id }),
   setAvatar: (id: string, sourcePath: string) =>
     invoke<ResumeMeta>('set_library_resume_avatar', { id, sourcePath }),
