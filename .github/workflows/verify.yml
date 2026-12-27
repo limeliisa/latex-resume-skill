@@ -32,8 +32,8 @@ jobs:
           git diff --exit-code -- skills/latex-resume/assets/editor/bundle.js skills/latex-resume/assets/editor/bundle.css skills/latex-resume/assets/editor/THIRD_PARTY_NOTICES.md
       - name: Build and test pure-Rust core
         run: |
-          cargo clippy --all-targets -- -D warnings
-          cargo test --locked
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace --locked
           cargo build --release --locked
       - name: Verify zero-dependency Python shims and template sync
         shell: bash
