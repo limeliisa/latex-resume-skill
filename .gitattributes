@@ -13,7 +13,9 @@
 *.rs text eol=lf
 *.toml text eol=lf
 Cargo.lock text eol=lf linguist-generated=true
+apps/desktop/src-tauri/Cargo.lock text eol=lf linguist-generated=true
 package-lock.json linguist-generated=true
+apps/desktop/package-lock.json linguist-generated=true
 # Bundled dependencies contain significant tabs inside multiline string literals.
 skills/latex-resume/assets/editor/bundle.js whitespace=-blank-at-eol linguist-generated=true
 skills/latex-resume/assets/editor/bundle.css linguist-generated=true
