@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
-import { Plus, RotateCcw, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { History, Plus, RotateCcw, Search, X } from 'lucide-react';
 import {
   desktopApi,
   isTauriRuntime,
   type DiffResult,
   type DocPreview,
   type LogoApiItem,
+  type ResumeMeta,
   type TemplateApiItem,
 } from '../lib/tauri';
+import { filterResumesByQuery, parseTagInput } from '../lib/shortcuts';
 
 export function NewResumeModal({
   templates,
@@ -559,6 +561,223 @@ export function LinkModal({
           <button className="btn primary" onClick={submit}>
             应用
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function EditMetaModal({
+  meta,
+  onClose,
+  onSave,
+}: {
+  meta: ResumeMeta;
+  onClose: () => void;
+  onSave: (patch: {
+    title: string;
+    target_role: string;
+    company: string;
+    tags: string[];
+  }) => void;
+}) {
+  const [title, setTitle] = useState(meta.title);
+  const [role, setRole] = useState(meta.target_role);
+  const [company, setCompany] = useState(meta.company);
+  const [tagsRaw, setTagsRaw] = useState(meta.tags.join(', '));
+
+  const submit = () => {
+    if (!title.trim()) return;
+    onSave({
+      title: title.trim(),
+      target_role: role.trim(),
+      company: company.trim(),
+      tags: parseTagInput(tagsRaw),
+    });
+    onClose();
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card narrow" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3>编辑简历元信息</h3>
+          <button className="btn ghost icon-only" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <div className="modal-body">
+          <div className="form-grid">
+            <div className="form-field full">
+              <label>简历名称 *</label>
+              <input
+                className="input"
+                autoFocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && submit()}
+              />
+            </div>
+            <div className="form-field">
+              <label>目标岗位</label>
+              <input
+                className="input"
+                placeholder="如：后端工程师 / 量化研究员"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>目标公司</label>
+              <input
+                className="input"
+                placeholder="可选"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+              />
+            </div>
+            <div className="form-field full">
+              <label>标签（逗号分隔，自动去重）</label>
+              <input
+                className="input"
+                placeholder="rust, backend, 秋招"
+                value={tagsRaw}
+                onChange={(e) => setTagsRaw(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && submit()}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="modal-foot">
+          <button className="btn" onClick={onClose}>
+            取消
+          </button>
+          <button className="btn primary" disabled={!title.trim()} onClick={submit}>
+            保存信息
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function QuickSwitcherModal({
+  resumes,
+  activeResumeId,
+  onSelectResume,
+  onNewResume,
+  onSnapshot,
+  onClose,
+}: {
+  resumes: ResumeMeta[];
+  activeResumeId: string | null;
+  onSelectResume: (id: string) => void;
+  onNewResume: () => void;
+  onSnapshot: () => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [cursor, setCursor] = useState(0);
+
+  const items = useMemo(() => filterResumesByQuery(resumes, query), [resumes, query]);
+  const safeCursor = items.length === 0 ? 0 : Math.min(cursor, items.length - 1);
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card narrow" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Search size={15} style={{ color: 'var(--ink-muted)' }} />
+            <input
+              className="input"
+              style={{ flex: 1, border: 'none', boxShadow: 'none', paddingLeft: 0 }}
+              autoFocus
+              placeholder="输入简历名称、岗位、公司或标签快速切换..."
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setCursor(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setCursor((c) => (items.length ? (c + 1) % items.length : 0));
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setCursor((c) => (items.length ? (c - 1 + items.length) % items.length : 0));
+                } else if (e.key === 'Enter' && items[safeCursor]) {
+                  e.preventDefault();
+                  onSelectResume(items[safeCursor].id);
+                  onClose();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  onClose();
+                }
+              }}
+            />
+          </div>
+          <button className="btn ghost icon-only" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="modal-body" style={{ paddingTop: 8 }}>
+          <div className="quick-switcher-list">
+            {items.map((r, idx) => (
+              <button
+                key={r.id}
+                className={`quick-switcher-item ${idx === safeCursor ? 'focused' : ''} ${
+                  r.id === activeResumeId ? 'current' : ''
+                }`}
+                onMouseEnter={() => setCursor(idx)}
+                onClick={() => {
+                  onSelectResume(r.id);
+                  onClose();
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <strong>{r.title}</strong>
+                  <span className="mini-tag">
+                    {r.template_id} · {r.paper.toUpperCase()}
+                  </span>
+                </div>
+                <div className="card-item-sub">
+                  {[r.target_role, r.company].filter(Boolean).join(' · ') || '通用简历'}
+                  {r.tags.length > 0 ? ` · #${r.tags.join(' #')}` : ''}
+                </div>
+              </button>
+            ))}
+            {items.length === 0 && (
+              <div className="card-item-sub" style={{ textAlign: 'center', padding: 16 }}>
+                未找到匹配的简历
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="modal-foot" style={{ justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              className="btn"
+              onClick={() => {
+                onClose();
+                onNewResume();
+              }}
+            >
+              <Plus size={13} /> 新建简历
+            </button>
+            <button
+              className="btn"
+              disabled={!activeResumeId}
+              onClick={() => {
+                onClose();
+                onSnapshot();
+              }}
+            >
+              <History size={13} /> 立即快照 (⇧⌘S)
+            </button>
+          </div>
+          <span className="kbd-hint">↑↓ 选择 · Enter 打开 · Esc 关闭</span>
         </div>
       </div>
     </div>
