@@ -19,6 +19,7 @@ skills/latex-resume/assets/fonts/
 node_modules/
 target/
 apps/desktop/dist/
+apps/desktop/release-assets/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
 
