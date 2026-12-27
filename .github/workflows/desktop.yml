@@ -100,7 +100,9 @@ jobs:
             -name '*.msi' -o \
             -name '*-setup.exe' \
           \) -print0 | while IFS= read -r -d '' f; do
-            cp "$f" "$OUT/"
+            base="$(basename "$f")"
+            clean="${base// /-}"
+            cp "$f" "$OUT/$clean"
           done
 
           if [ "$RUNNER_OS" = "macOS" ] && [ -d "$BUNDLE_DIR/macos/LaTeX Resume Studio.app" ]; then
@@ -113,12 +115,23 @@ jobs:
           (
             cd "$OUT"
             if command -v sha256sum >/dev/null 2>&1; then
-              sha256sum * > "../SHA256SUMS-${{ matrix.platform }}.txt"
+              sha256sum * | sed -E 's/^([0-9a-fA-F]+) [ *]/\1  /' | tr -d '\r' > "../SHA256SUMS-${{ matrix.platform }}.txt"
             else
-              shasum -a 256 * > "../SHA256SUMS-${{ matrix.platform }}.txt"
+              shasum -a 256 * | sed -E 's/^([0-9a-fA-F]+) [ *]/\1  /' | tr -d '\r' > "../SHA256SUMS-${{ matrix.platform }}.txt"
             fi
             mv "../SHA256SUMS-${{ matrix.platform }}.txt" .
             cat "SHA256SUMS-${{ matrix.platform }}.txt"
+
+            {
+              echo "### Desktop Installers (${{ matrix.platform }})"
+              echo ""
+              echo "| File | Size | SHA-256 |"
+              echo "| --- | ---: | --- |"
+              while read -r hash fname; do
+                size="$(ls -lh "$fname" | awk '{print $5}')"
+                echo "| \`$fname\` | $size | \`$hash\` |"
+              done < "SHA256SUMS-${{ matrix.platform }}.txt"
+            } >> "$GITHUB_STEP_SUMMARY"
           )
 
       - uses: actions/upload-artifact@v4
