@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -27,6 +28,8 @@ interface SidebarProps {
   onNewResume: () => void;
   onImportResume: () => void;
   onDuplicateResume: (id: string) => void;
+  onTailorResume: (meta: ResumeMeta) => void;
+  onCompareWithActive: (otherId: string) => void;
   onDeleteResume: (id: string) => void;
   onCreateSnapshot: (label: string) => void;
   onDiffSnapshot: (snapshotId: string) => void;
@@ -75,6 +78,8 @@ export function Sidebar({
   onNewResume,
   onImportResume,
   onDuplicateResume,
+  onTailorResume,
+  onCompareWithActive,
   onDeleteResume,
   onCreateSnapshot,
   onDiffSnapshot,
@@ -172,6 +177,24 @@ export function Sidebar({
                 <div className="card-item-head">
                   <div className="card-item-title">{r.title}</div>
                   <div style={{ display: 'flex', gap: 2 }} onClick={(e) => e.stopPropagation()}>
+                    {!active && activeResumeId && (
+                      <button
+                        className="btn ghost icon-only"
+                        style={{ width: 24, height: 24 }}
+                        title="与当前打开简历对比 Diff"
+                        onClick={() => onCompareWithActive(r.id)}
+                      >
+                        <GitCompare size={12} />
+                      </button>
+                    )}
+                    <button
+                      className="btn ghost icon-only"
+                      style={{ width: 24, height: 24 }}
+                      title="基于此简历定制岗位版（附目标 JD）"
+                      onClick={() => onTailorResume(r)}
+                    >
+                      <Sparkles size={12} />
+                    </button>
                     <button
                       className="btn ghost icon-only"
                       style={{ width: 24, height: 24 }}

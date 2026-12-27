@@ -19,12 +19,12 @@ use latex_resume_core::import::{
 };
 use latex_resume_core::library::{
     CreateResumeRequest, DiffResult, DocPreview, LibraryDoc, ResumeDetail, ResumeMeta,
-    SaveResumeRequest, SnapshotMeta, UpdateDocMetaRequest, UpdateResumeMetaRequest,
-    build_library_resume, create_resume, create_snapshot, delete_doc, delete_resume,
-    diff_resume_versions, duplicate_resume, ensure_library, export_resume_bundle, get_resume,
-    import_doc_bytes, import_doc_file, list_docs, list_resumes, read_doc_preview,
-    restore_snapshot, save_resume_content, set_active_resume, set_resume_avatar, update_doc_meta,
-    update_resume_meta,
+    SaveResumeRequest, SnapshotMeta, TailorResumeRequest, UpdateDocMetaRequest,
+    UpdateResumeMetaRequest, build_library_resume, create_resume, create_snapshot, delete_doc,
+    delete_resume, diff_resume_versions, diff_two_resumes, duplicate_resume, ensure_library,
+    export_resume_bundle, get_resume, import_doc_bytes, import_doc_file, list_docs, list_resumes,
+    read_doc_preview, restore_snapshot, save_resume_content, set_active_resume, set_resume_avatar,
+    tailor_resume_from_base, update_doc_meta, update_resume_meta,
 };
 use latex_resume_core::logos::{
     add_custom_logo, known_logo_ids, load_catalogue, resolve_logo_path, svg_aspect_ratio,
@@ -508,6 +508,25 @@ fn diff_library_versions(
 }
 
 #[tauri::command]
+fn diff_two_library_resumes(
+    state: State<'_, AppState>,
+    left_id: String,
+    right_id: String,
+) -> Result<DiffResult, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    diff_two_resumes(&rt.library_root, &left_id, &right_id)
+}
+
+#[tauri::command]
+fn tailor_library_resume(
+    state: State<'_, AppState>,
+    req: TailorResumeRequest,
+) -> Result<ResumeDetail, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    tailor_resume_from_base(&rt.library_root, &rt.skill_dir, req)
+}
+
+#[tauri::command]
 fn restore_resume_snapshot(
     state: State<'_, AppState>,
     id: String,
@@ -807,6 +826,8 @@ pub fn run() {
             delete_library_resume,
             create_resume_snapshot,
             diff_library_versions,
+            diff_two_library_resumes,
+            tailor_library_resume,
             restore_resume_snapshot,
             lint_resume_source,
             analyze_resume_ats,

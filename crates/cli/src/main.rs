@@ -16,9 +16,10 @@ use latex_resume::evidence::audit_evidence_claims;
 use latex_resume::import::{ImportResumeRequest, import_resume_into_library};
 use latex_resume::init::init_workspace;
 use latex_resume::library::{
-    CreateResumeRequest, create_resume, create_snapshot, delete_doc, diff_resume_versions,
-    duplicate_resume, ensure_library, export_resume_bundle, import_doc_file, list_docs,
-    list_resumes, list_snapshots, restore_snapshot,
+    CreateResumeRequest, TailorResumeRequest, create_resume, create_snapshot, delete_doc,
+    diff_resume_versions, diff_two_resumes, duplicate_resume, ensure_library, export_resume_bundle,
+    import_doc_file, list_docs, list_resumes, list_snapshots, restore_snapshot,
+    tailor_resume_from_base,
 };
 use latex_resume::logos::{add_custom_logo, known_logo_ids, load_catalogue};
 use latex_resume::markdown::{convert_markdown, lint_markdown};
@@ -302,6 +303,34 @@ enum LibraryAction {
         from: String,
         #[arg(long, default_value = "current")]
         to: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show line diff between two different resumes in the library
+    DiffResumes {
+        #[arg(long)]
+        left: String,
+        #[arg(long)]
+        right: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Clone an existing base resume into a tailored role/company variant with optional JD
+    Tailor {
+        #[arg(long)]
+        from: String,
+        #[arg(long)]
+        title: String,
+        #[arg(long, default_value = "")]
+        role: String,
+        #[arg(long, default_value = "")]
+        company: String,
+        /// Optional path to a Job Description (.txt/.md) file to seed jd.txt
+        #[arg(long)]
+        jd: Option<PathBuf>,
+        /// Optional additional tags (may be passed multiple times)
+        #[arg(long)]
+        tag: Vec<String>,
         #[arg(long)]
         json: bool,
     },
@@ -840,6 +869,67 @@ fn run() -> Result<i32, String> {
                             };
                             println!("{prefix}{}", line.text);
                         }
+                    }
+                    Ok(0)
+                }
+                LibraryAction::DiffResumes { left, right, json } => {
+                    let diff = diff_two_resumes(&root, &left, &right)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&diff).unwrap());
+                    } else {
+                        println!(
+                            "--- {}\n+++ {} (+{} / -{})",
+                            diff.from_label, diff.to_label, diff.insertions, diff.deletions
+                        );
+                        for line in &diff.lines {
+                            let prefix = match line.kind.as_str() {
+                                "insert" => '+',
+                                "delete" => '-',
+                                _ => ' ',
+                            };
+                            println!("{prefix}{}", line.text);
+                        }
+                    }
+                    Ok(0)
+                }
+                LibraryAction::Tailor {
+                    from,
+                    title,
+                    role,
+                    company,
+                    jd,
+                    tag,
+                    json,
+                } => {
+                    let jd_text = match jd {
+                        Some(path) => fs::read_to_string(&path).map_err(|e| {
+                            format!("failed to read JD file {}: {e}", path.display())
+                        })?,
+                        None => String::new(),
+                    };
+                    let detail = tailor_resume_from_base(
+                        &root,
+                        &skill_dir,
+                        TailorResumeRequest {
+                            source_id: from,
+                            title,
+                            target_role: role,
+                            company,
+                            tags: tag,
+                            jd: jd_text,
+                        },
+                    )?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&detail.meta).unwrap());
+                    } else {
+                        println!(
+                            "Tailored resume -> id={} title=\"{}\" (role={}, company={}, template={})",
+                            detail.meta.id,
+                            detail.meta.title,
+                            detail.meta.target_role,
+                            detail.meta.company,
+                            detail.meta.template_id
+                        );
                     }
                     Ok(0)
                 }

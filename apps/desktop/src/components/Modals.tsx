@@ -371,7 +371,7 @@ export function DiffModal({
   onClose,
 }: {
   diff: DiffResult;
-  onRestore: () => void;
+  onRestore?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -379,7 +379,7 @@ export function DiffModal({
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h3>
-            版本差异对比 · +{diff.insertions} / -{diff.deletions}
+            {onRestore ? '版本差异对比' : '跨简历对比 Diff'} · +{diff.insertions} / -{diff.deletions}
           </h3>
           <button className="btn ghost icon-only" onClick={onClose}>
             <X size={15} />
@@ -404,8 +404,128 @@ export function DiffModal({
           <button className="btn" onClick={onClose}>
             关闭
           </button>
-          <button className="btn primary" onClick={onRestore}>
-            <RotateCcw size={13} /> 恢复到基线快照（自动保留当前备份）
+          {onRestore && (
+            <button className="btn primary" onClick={onRestore}>
+              <RotateCcw size={13} /> 恢复到基线快照（自动保留当前备份）
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TailorResumeModal({
+  baseMeta,
+  onClose,
+  onTailor,
+}: {
+  baseMeta: ResumeMeta;
+  onClose: () => void;
+  onTailor: (req: {
+    source_id: string;
+    title: string;
+    target_role: string;
+    company: string;
+    tags: string[];
+    jd: string;
+  }) => Promise<void>;
+}) {
+  const [title, setTitle] = useState(`${baseMeta.title} · 岗位定制`);
+  const [role, setRole] = useState(baseMeta.target_role);
+  const [company, setCompany] = useState('');
+  const [tagsRaw, setTagsRaw] = useState('');
+  const [jd, setJd] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async () => {
+    if (!title.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      await onTailor({
+        source_id: baseMeta.id,
+        title: title.trim(),
+        target_role: role.trim(),
+        company: company.trim(),
+        tags: parseTagInput(tagsRaw),
+        jd,
+      });
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card narrow" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3>基于「{baseMeta.title}」定制岗位版</h3>
+          <button className="btn ghost icon-only" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <div className="modal-body">
+          <div className="form-grid">
+            <div className="form-field full">
+              <label>新版本名称 *</label>
+              <input
+                className="input"
+                autoFocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>目标岗位</label>
+              <input
+                className="input"
+                placeholder="如：分布式系统架构师"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>目标公司</label>
+              <input
+                className="input"
+                placeholder="如：示例科技"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+              />
+            </div>
+            <div className="form-field full">
+              <label>新增标签（自动保留原简历标签）</label>
+              <input
+                className="input"
+                placeholder="秋招, 目标岗"
+                value={tagsRaw}
+                onChange={(e) => setTagsRaw(e.target.value)}
+              />
+            </div>
+            <div className="form-field full">
+              <label>目标岗位 JD（可选，创建后自动计算实时 ATS 匹配度）</label>
+              <textarea
+                className="input"
+                rows={5}
+                style={{ resize: 'vertical', fontFamily: 'inherit' }}
+                placeholder="粘贴目标岗位 JD 文本..."
+                value={jd}
+                onChange={(e) => setJd(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="modal-foot">
+          <button className="btn" onClick={onClose}>
+            取消
+          </button>
+          <button
+            className="btn primary"
+            disabled={!title.trim() || submitting}
+            onClick={() => void submit()}
+          >
+            {submitting ? '正在克隆定制...' : '创建并打开定制版'}
           </button>
         </div>
       </div>
