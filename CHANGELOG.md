@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
+### Added
+- **纯 Rust 离线中英双语 JD / ATS 匹配引擎（PR #32）**：新增 `crates/core/src/ats.rs` 与 `latex-resume match` CLI（支持技术别名归一化、中英文词组抽取、量化要点占比与 `--fail-under` 门禁退出码 2）。
+- **桌面端实时 ATS 匹配仪表盘（PR #33）**：在 `PreviewPane.tsx` 集成无感离线 ATS 评分卡、缺失高权关键词标签与一键复制缺失词功能。
+- **纯 Rust 旧简历导入与工作区迁移（PR #34）**：新增 `crates/core/src/import.rs` 与 `latex-resume library import`，支持从 `.md`、文本型 `.pdf`（`hayro` 抽取并自动归档原件）及旧版工作区迁移入库，具备头像路径穿越防护与旧设置安全回退。
+- **桌面端简历导入向导（PR #35）**：新增 `ImportResumeModal` 与 `Cmd/Ctrl+K` 快速导入入口，失败时原地保留错误反馈。
+- **SHA-256 校验整库 ZIP 备份与无损恢复（PR #36）**：新增 `crates/core/src/backup.rs` 与 `library backup` / `verify-backup` / `restore-backup` 子命令，严格校验 `manifest.json` 哈希、拦截未登记文件与 Zip-Slip 路径穿越，并支持 `skip` / `rename` 冲突策略及文档关联自动重映射。
+- **桌面端偏好设置、Dark Mode 与一键备份恢复界面（PR #42）**：新增 `SettingsModal`、`:root[data-theme="dark"]` 语义色板、引擎/防抖/默认纸张持久化及一键整库备份恢复 UI。
+- **纯 Rust 证据台账数字交叉核验与占位符审计（PR #43）**：新增 `crates/core/src/evidence.rs`、`latex-resume lint --evidence --strict-evidence` 与桌面端 Lint 状态栏核验胶囊，支持 ASCII 词边界占位符精准匹配。
+- **跨简历行级 Diff 与克隆定制岗位版工作流（PR #44）**：新增 `diff_two_resumes`、`tailor_resume_from_base`、`library diff-resumes` / `tailor` CLI、`TailorResumeModal` 及 `DiffModal` 仅看变更行与零差异提示。
+- **桌面端个人资料中心全文筛选、双向关联与精选引用（PR #45）**：新增 `docsHub.ts` 辅助模块与单测、侧栏全文/标签/已关联筛选、简历卡关联资料徽标双向跳转、`DocViewerModal` 内联备注/标签编辑与按段落精选摘录追加至 `evidence.md`。
+- **模板抽屉结构化度量展示与按栏数筛选（PR #46）**：在 `TemplateDrawerModal` 展示强调色点、单双栏、衬线/无衬线、标题/节字号及页边距度量，并同步 `0.9.0` 版本号与文档。
+
+### Fixed
+- 修复同毫秒内连续创建快照时因内容哈希与时间戳相同引发的快照 ID 覆盖竞争，追加单调递增后缀避免碰撞（PR #36）。
+- 修复暗色模式下校验抽屉与卡片文字对比度及新建简历弹窗未应用默认纸张偏好的问题（PR #42）。
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
@@ -89,7 +107,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - 首个可验证的 LaTeX 简历 Agent Skill，支持中英文 Markdown 编译、全文逐字校验、字形越界检查与逐页 PNG 渲染。
 
-[Unreleased]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/passionworkeer/latex-resume-skill/releases/tag/v0.6.2

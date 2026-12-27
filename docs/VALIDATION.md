@@ -130,5 +130,27 @@
     - `macos-latest`（macOS ARM64）：生成 `.dmg`（约 8.4 MiB）与 `.app.zip`。
     - `windows-latest`（Windows x64）：生成 NSIS `LaTeX-Resume-Studio_0.8.0_x64-setup.exe`（5.86 MiB）与 WiX `LaTeX-Resume-Studio_0.8.0_x64_en-US.msi`（8.10 MiB）。
   - 全部产物名已将空格规范为 `-` 并生成统一两空格 LF 格式 `SHA256SUMS`。
-- **范围说明**：本机未实机安装运行 Windows/Linux 图形桌面窗口（其编译、测试与安装包生成由 GitHub Actions `windows-latest` / `ubuntu-latest` 验证），三端 Release 安装包状态以 `v0.8.0` Tag 触发的最终云端构建产物为准。
+- **范围说明**：本机未实机安装运行 Windows/Linux 图形桌面窗口（其编译、测试与安装包生成由 GitHub Actions `windows-latest` / `ubuntu-latest` 验证），三端 Release 安装包状态以 `v0.8.0` Tag 触发的最终云端构建产物为准（已验证于 CI run `52117049169` 上传 5 份安装包与 `SHA256SUMS-desktop.txt`）。
+
+## v0.9.0 — 离线 ATS 匹配、旧简历导入、整库校验备份、证据审计与多岗位协同
+
+验证日期：2026-12-27。本地环境：macOS ARM64、Rust 1.99.1（Workspace MSRV 1.92 / Desktop MSRV 1.94）、Node 22。
+
+- **纯 Rust 核心与 CLI 回归（`crates/core` + `crates/cli`）**：
+  - `cargo clippy --workspace --all-targets -- -D warnings`：0 警告、0 错误。
+  - `cargo test --workspace --locked`：**24/24 全部通过**，覆盖：
+    - 核心编译/模板/字体/预览测试（11 项）；
+    - 双语 ATS 关键词匹配、技术别名归一化与量化指标计数测试（3 项）；
+    - Markdown / PDF / 旧工作区导入与头像路径穿越防护测试（3 项）；
+    - 本地简历库 CRUD、快照防碰撞、跨简历 Diff（含自比对拦截）与岗位定制克隆测试（3 项）；
+    - SHA-256 校验整库 ZIP 备份/恢复、防 Zip-Slip 与未登记文件拦截测试（2 项）；
+    - 证据台账数字交叉核验与 ASCII 词边界占位符审计测试（2 项）。
+- **桌面端与前端回归（`apps/desktop` + 根目录浏览器编辑器）**：
+  - `cd apps/desktop && npm test`：**9/9 通过**（`markdownBridge` 3 项、`shortcuts` 3 项、`docsHub` 筛选/双向关联/分段引用 3 项）。
+  - `cd apps/desktop && npm run build`（`tsc --noEmit && vite build`）：0 类型错误、0 chunk 体积告警。
+  - `cd apps/desktop/src-tauri && cargo clippy --all-targets -- -D warnings && cargo test --locked`：0 警告、2/2 通过（含偏好校验/防抖夹紧与路径沙箱）。
+  - 根目录 `npm run build && npm test`（22/22）与 `python3 -m unittest discover -s tests -v`（5/5）全部通过，预构建编辑器包无漂移。
+- **三平台持续集成（GitHub Actions）**：
+  - 全部 v0.9 特性 PR（#32、#33、#34、#35、#36、#42、#43、#44、#45）均已在 `ubuntu-latest`、`macos-latest`、`windows-latest` 双流水线（`verify.yml` + `desktop.yml`）全绿合入 `main`。
+- **范围说明**：本机未实机启动 Windows / Linux 图形桌面窗口，三平台最终 `v0.9.0` 安装包构建与 SHA-256 校验清单由 `v0.9.0` Tag 触发的云端 `desktop.yml` 发布流水线验证并上传至 GitHub Release。
 

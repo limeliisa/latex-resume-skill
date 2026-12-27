@@ -1,6 +1,6 @@
 # LaTeX Resume Skill
 
-把简历改稿、项目背景访谈、LaTeX 排版、PDF 验证和实时可视化编辑交给你的 agent —— **v0.7 起底层渲染、PDF 校验、SVG 矢量转 PDF 与字体静态化全面使用纯 Rust 重写；v0.8 新增跨平台 Tauri v2 桌面工作台（LaTeX Resume Studio）与本地文件优先简历库、版本快照 Diff 回滚及个人资料文档中心**。
+把简历改稿、项目背景访谈、LaTeX 排版、PDF 验证和实时可视化编辑交给你的 agent —— **v0.7 起底层渲染、PDF 校验、SVG 矢量转 PDF 与字体静态化全面使用纯 Rust 重写；v0.8–v0.9 推出跨平台 Tauri v2 桌面工作台（LaTeX Resume Studio），内置本地简历库、实时中英双语 ATS 匹配度分析、旧简历导入迁移、SHA-256 校验整库备份恢复、暗色主题与跨简历对比定制**。
 
 这是从实际简历制作流程中整理出的独立项目：**先核实内容，再组织表达，最后用可编辑的 LaTeX 排版，逐页检查成品**。支持中文和英文、A4 与 US Letter 纸张、20 套声明式简历模板、头像自适应双栏页眉、43 个本地品牌与高校矢量图标，以及 PDF / PNG / JPG 模板视觉复刻。
 
@@ -10,14 +10,16 @@
 
 [中文示例 PDF](examples/example-zh.pdf) · [英文示例 PDF](examples/example-en.pdf) · [Skill 入口](skills/latex-resume/SKILL.md) · [岗位针对性对齐与 ATS 规范](skills/latex-resume/references/job-tailoring.md) · [完整流程](skills/latex-resume/references/workflow.md)
 
-## v0.8 跨平台桌面工作台（LaTeX Resume Studio）
+## v0.8–v0.9 跨平台桌面工作台（LaTeX Resume Studio）
 
 面向不想强依赖浏览器、且需要长期管理多岗位版本简历与个人工作资料的用户，`apps/desktop/` 提供了基于 **Tauri v2 + Rust** 的轻量跨平台桌面应用（Windows / macOS / Linux 原生安装包见 [GitHub Releases](https://github.com/passionworkeer/latex-resume-skill/releases)）：
 
 - **轻量秒开、零本地 HTTP 端口**：桌面端直接通过 Tauri IPC 调用 `latex-resume-core`（macOS `.dmg` 约 8.4 MiB、Windows NSIS 约 5.9 MiB / MSI 约 8.1 MiB、Linux `.deb` 约 8.5 MiB），内置 20 套模板与 43 枚图标资源。
-- **文件优先的本地简历库与版本回溯**：每份简历以人类可读目录保存 `resume.md`、`evidence.md`、`jd.md`、`meta.json` 与不可变快照 `snapshots/`，支持 SHA-256 自动去重快照、行级 Unified Diff 对比、安全回滚（恢复前自动保留 `pre_restore` 备份）与整份简历 ZIP 打包导出 —— **桌面端、CLI 与 Agent Skill 共享同一套本地数据目录**。
-- **个人资料与工作文档中心**：支持拖拽或对话框导入原始简历 PDF、项目复盘 Markdown/TXT、目标 JD 与矢量素材，内置纯 Rust `hayro` PDF 预览器，一键将文档内容填入目标岗位 JD 或追加到 STAR 证据台账。
-- **现代化三栏工作台**：左栏简历库/版本历史/资料中心（支持一键在系统文件管理器打开库目录），中栏 Tiptap 3.32 所见即所得纸张编辑 + Markdown 源码切换 + 实时 Lint，右栏真实 LaTeX PDF 渲染预览与校验报告；支持 `Cmd/Ctrl+S` 保存预览、`Cmd/Ctrl+Shift+S` 立即快照、`Cmd/Ctrl+K` 键盘快速切简历与顶部元信息编辑。
+- **文件优先的本地简历库、跨简历 Diff 与岗位定制**：每份简历以人类可读目录保存 `resume.md`、`evidence.md`、`jd.txt`、`meta.json` 与不可变快照 `snapshots/`，支持 SHA-256 去重快照、版本回滚（自动留存 `pre_restore` 备份）、**任意两份简历行级对比 Diff（支持仅看变更行）**，以及**一键基于底稿克隆定制岗位版（自动保留底稿与证据台账并附带目标 JD）**。
+- **离线中英双语 ATS / JD 匹配与证据核验**：纯 Rust 离线计算关键词覆盖率、量化指标占比、缺失高权关键词与一键复制，同时交叉核验简历量化数字是否已在 `evidence.md` 记录依据并拦截未替换占位符（`[待确认]` / `TODO`）。
+- **旧简历导入与 SHA-256 整库备份**：支持从已有 `.md`、文本型 `.pdf`（纯 Rust `hayro` 文本抽取并自动归档原件）及旧版工作区目录一键迁移入库；支持带 `manifest.json` SHA-256 逐文件校验与防 Zip-Slip 的整库备份/无损恢复（`skip` / `rename` 冲突策略）。
+- **个人资料中心双向关联与精选引用**：支持拖拽导入原始简历 PDF、项目复盘、目标 JD 与矢量素材，支持全文/标签筛选、简历-资料双向关联徽标、内联备注/标签编辑，以及在文档预览弹窗按段落勾选精选摘录直接追加至 `evidence.md`。
+- **偏好设置、暗色主题与模板度量抽屉**：内置浅色 / 深色 / 跟随系统主题、防抖延迟与默认纸张/引擎持久化配置、模板抽屉按栏数筛选与结构化度量标签（强调色点、衬线/无衬线、标题/节字号与边距），以及 `Cmd/Ctrl+S` / `Shift+S` / `K` 全键盘快捷键。
 
 从源码运行或打包桌面端（需 Rust 1.94+ 与 Node 22+；Linux 另需 `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev`）：
 
@@ -114,13 +116,14 @@ Windows PowerShell 将 `./target/release/latex-resume` 替换为 `.\target\relea
 - `latex-resume doctor`：输出结构化 JSON 环境诊断报告。
 - `latex-resume setup`：按 SHA-256 下载校验 Tectonic 并在纯 Rust 中生成静态 Regular/Bold Noto 字体（修复标点 ToUnicode 映射）。
 - `latex-resume init --dir private/my-resume --lang zh --template classic`：初始化私有工作区（含 `resume.md`、`evidence.md` 与 `editor-settings.json`）。
-- `latex-resume lint --source <md>`：毫秒级静态语法、图标、占位符与字数密度检查。
+- `latex-resume lint --source <md> [--evidence <evidence.md>] [--strict-evidence]`：毫秒级静态语法、图标、占位符、字数密度与 STAR 证据台账数字交叉核验。
+- `latex-resume match --source <md> [--jd <jd.txt>] [--json] [--fail-under <score>]`：纯 Rust 离线中英双语 ATS / JD 关键词匹配、量化比例评分与 CI 阈值门禁。
 - `latex-resume build --source <md> --output <dir> [--template <id>] [--paper a4|letter] [--avatar <img|pdf>]`：完整构建、验证并渲染逐页 PNG。
 - `latex-resume verify --pdf <pdf> --expected <txt> --log <log> [--render <prefix>] [--forbid-raster-images]`：独立验证自定义 LaTeX PDF。
 - `latex-resume preview --workspace private/editor`：启动本机可视化编辑器。
 - `latex-resume templates [--category finance|academic|general] [--json]`：查看 20 套模板。
 - `latex-resume logos [--query bupt] [--json]` / `latex-resume add-logo --file logo.svg --id mycorp`：搜索与安装本地 SVG 图标。
-- `latex-resume library list|create|duplicate|snapshot|snapshots|diff|restore|export-bundle|docs`：管理与桌面端共享的本地简历库、历史快照和个人参考文档。
+- `latex-resume library list|create|duplicate|tailor|import|snapshot|snapshots|diff|diff-resumes|restore|export|backup|verify-backup|restore-backup|docs|import-doc|delete-doc`：管理与桌面端共享的本地简历库、跨简历对比、整库校验备份与个人资料文档。
 
 > 旧命令 `python3 skills/latex-resume/scripts/{setup,build,verify,preview,add_custom_logo}.py` 仍作为零依赖标准库兼容脚本保留，会自动转发至上述纯 Rust 二进制。
 

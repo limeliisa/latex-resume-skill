@@ -163,6 +163,14 @@ export function NewResumeModal({
   );
 }
 
+function formatFontKind(englishFont: string): string {
+  const lower = englishFont.toLowerCase();
+  if (lower.includes('serif') || lower.includes('termes') || lower.includes('times') || lower.includes('garamond')) {
+    return '衬线';
+  }
+  return '无衬线';
+}
+
 export function TemplateDrawerModal({
   templates,
   selectedId,
@@ -175,6 +183,7 @@ export function TemplateDrawerModal({
   onClose: () => void;
 }) {
   const [cat, setCat] = useState<'all' | 'finance' | 'academic' | 'general'>('all');
+  const [cols, setCols] = useState<'all' | '1' | '2'>('all');
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -196,14 +205,19 @@ export function TemplateDrawerModal({
     };
   }, [templates]);
 
-  const list = templates.filter((t) => cat === 'all' || t.category === cat);
+  const list = templates.filter((t) => {
+    if (cat !== 'all' && t.category !== cat) return false;
+    if (cols === '1' && t.layout.columns !== 1) return false;
+    if (cols === '2' && t.layout.columns !== 2) return false;
+    return true;
+  });
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>选择 LaTeX 简历模板（共 {templates.length} 套）</h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <h3>选择 LaTeX 简历模板（{list.length} / {templates.length} 套）</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {(
               [
                 ['all', '全部'],
@@ -221,6 +235,17 @@ export function TemplateDrawerModal({
                 {label}
               </button>
             ))}
+            <select
+              className="select"
+              style={{ height: 26, fontSize: 11.5 }}
+              value={cols}
+              onChange={(e) => setCols(e.target.value as 'all' | '1' | '2')}
+              aria-label="按栏数筛选模板"
+            >
+              <option value="all">全部栏数</option>
+              <option value="1">仅单栏</option>
+              <option value="2">仅双栏</option>
+            </select>
             <button className="btn ghost icon-only" onClick={onClose}>
               <X size={15} />
             </button>
@@ -255,10 +280,32 @@ export function TemplateDrawerModal({
                   )}
                 </div>
                 <div className="template-meta">
-                  <strong>{t.name}</strong>
+                  <strong style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <span
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 99,
+                        background: t.layout.accent_color,
+                        display: 'inline-block',
+                        flexShrink: 0,
+                      }}
+                      title={`强调色 ${t.layout.accent_color}`}
+                    />
+                    <span>{t.name}</span>
+                  </strong>
                   <span>
-                    {t.category_label} · {t.layout.columns === 2 ? '双栏' : '单栏'}
+                    {t.category_label} · {t.layout.columns === 2 ? '双栏' : '单栏'} ·{' '}
+                    {formatFontKind(t.layout.english_font)}
                   </span>
+                  <div className="tag-row" style={{ marginTop: 4 }}>
+                    <span className="mini-tag" title="姓名标题 / 章节标题字号">
+                      {t.layout.name_size}/{t.layout.section_size}pt
+                    </span>
+                    <span className="mini-tag" title="上下 / 左右页边距">
+                      边距 {t.layout.margins.top}/{t.layout.margins.left}mm
+                    </span>
+                  </div>
                 </div>
               </div>
             ))}
