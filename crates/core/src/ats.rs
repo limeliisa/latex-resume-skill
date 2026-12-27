@@ -183,8 +183,8 @@ const ZH_SINGLE_STOPS: &[char] = &[
 const QUANT_UNITS: &[&str] = &[
     "%", "％", "倍", "万", "亿", "千", "余", "ms", "us", "μs", "ns", "s", "sec", "qps", "tps",
     "rps", "fps", "gb", "mb", "tb", "pb", "kb", "k", "m", "b", "x", "×", "项", "个", "篇", "人",
-    "家", "台", "次", "小时", "天", "周", "月", "元", "刀", "$", "¥", "p99", "p95", "p50", "sla",
-    "roi", "ctr", "cvr", "auc", "f1",
+    "家", "台", "次", "套", "份", "条", "笔", "类", "种", "页", "例", "分钟", "小时", "秒", "天",
+    "周", "月", "元", "刀", "$", "¥", "p99", "p95", "p50", "sla", "roi", "ctr", "cvr", "auc", "f1",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

@@ -94,6 +94,9 @@ enum Commands {
         jd: Option<PathBuf>,
         #[arg(long, default_value_t = 30)]
         top: usize,
+        /// Optional minimum overall score (0-100); returns exit code 2 when below threshold
+        #[arg(long)]
+        fail_under: Option<u8>,
         #[arg(long)]
         json: bool,
     },
@@ -407,8 +410,14 @@ fn run() -> Result<i32, String> {
             source,
             jd,
             top,
+            fail_under,
             json,
         } => {
+            if let Some(min_score) = fail_under
+                && min_score > 100
+            {
+                return Err("--fail-under must be between 0 and 100".to_string());
+            }
             let resume_raw = fs::read_to_string(&source)
                 .map_err(|e| format!("Failed reading {}: {e}", source.display()))?;
             let jd_raw = match jd {
@@ -451,6 +460,11 @@ fn run() -> Result<i32, String> {
                 for tip in &report.suggestions {
                     println!("Tip     : {tip}");
                 }
+            }
+            if let Some(min_score) = fail_under
+                && report.overall_score < min_score
+            {
+                return Ok(2);
             }
             Ok(0)
         }

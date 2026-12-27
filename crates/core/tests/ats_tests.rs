@@ -61,6 +61,8 @@ fn quantified_bullet_ignores_standalone_year_ranges() {
     assert!(!is_quantified_bullet("Participated in 2025 sprint planning and architecture review."));
     assert!(is_quantified_bullet("Reduced P99 tail latency by 42% at 15k QPS."));
     assert!(is_quantified_bullet("将构建耗时缩短 3.5 倍，覆盖 120 个自动化场景。"));
+    assert!(is_quantified_bullet("沉淀 20 套声明式模板，将编译排查时间从 15 分钟压缩到 8 秒。"));
+    assert!(is_quantified_bullet("核对 48 份样本并拦截 6 类常见排版溢出。"));
     assert!(is_quantified_bullet("Saved $45k annual cloud compute spend."));
 }
 
