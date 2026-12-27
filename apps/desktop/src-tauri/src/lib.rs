@@ -13,6 +13,7 @@ use latex_resume_core::backup::{
     restore_library_backup,
 };
 use latex_resume_core::build::EngineChoice;
+use latex_resume_core::evidence::{EvidenceAuditReport, audit_evidence_claims};
 use latex_resume_core::import::{
     ImportResumeRequest, ImportResumeResult, import_resume_into_library,
 };
@@ -756,6 +757,11 @@ fn analyze_resume_ats(source: String, jd: String, top_k: Option<usize>) -> AtsMa
 }
 
 #[tauri::command]
+fn audit_resume_evidence(source: String, evidence: String) -> EvidenceAuditReport {
+    audit_evidence_claims(&source, &evidence)
+}
+
+#[tauri::command]
 fn get_template_thumbnail(
     state: State<'_, AppState>,
     filename: String,
@@ -804,6 +810,7 @@ pub fn run() {
             restore_resume_snapshot,
             lint_resume_source,
             analyze_resume_ats,
+            audit_resume_evidence,
             compile_library_resume,
             set_library_resume_avatar,
             export_resume_pdf,

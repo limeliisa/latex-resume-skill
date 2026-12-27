@@ -262,6 +262,29 @@ export interface ImportResumeResult {
   warnings: string[];
 }
 
+export interface MetricClaim {
+  line: number;
+  metric: string;
+  number_key: string;
+  context: string;
+}
+
+export interface PlaceholderHit {
+  line: number;
+  marker: string;
+  context: string;
+}
+
+export interface EvidenceAuditReport {
+  evidence_provided: boolean;
+  total_claims: number;
+  backed_claims: number;
+  coverage_ratio: number;
+  backed_list: MetricClaim[];
+  unbacked_claims: MetricClaim[];
+  placeholders: PlaceholderHit[];
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
@@ -352,6 +375,8 @@ export const desktopApi = {
     invoke<LintReport>('lint_resume_source', { source, templateId, fontSize, paper }),
   analyzeAts: (source: string, jd: string, topK?: number) =>
     invoke<AtsMatchReport>('analyze_resume_ats', { source, jd, topK: topK ?? null }),
+  auditEvidence: (source: string, evidence: string) =>
+    invoke<EvidenceAuditReport>('audit_resume_evidence', { source, evidence }),
   compileResume: (id: string) => invoke<BuildResponse>('compile_library_resume', { id }),
   setAvatar: (id: string, sourcePath: string) =>
     invoke<ResumeMeta>('set_library_resume_avatar', { id, sourcePath }),
