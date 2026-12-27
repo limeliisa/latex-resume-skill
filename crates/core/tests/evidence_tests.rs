@@ -40,4 +40,9 @@ fn evidence_audit_detects_placeholders_with_line_numbers() {
     assert_eq!(report.placeholders.len(), 2);
     assert_eq!(report.placeholders[0].line, 5);
     assert_eq!(report.placeholders[1].line, 6);
+
+    // Ensure ASCII word-boundary check avoids false positives inside regular words
+    let clean_en = "# Candidate\nSeattle\n## Experience\n### Lab | Engineer | 2025\n- Built mastodon federation client and autodox generator.\n";
+    let clean_report = audit_evidence_claims(clean_en, "");
+    assert_eq!(clean_report.placeholders.len(), 0);
 }

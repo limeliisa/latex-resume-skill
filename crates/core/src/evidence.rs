@@ -228,6 +228,30 @@ fn is_claim_backed(claim: &MetricClaim, evidence_norm: &str, evidence_compact: &
     false
 }
 
+fn contains_placeholder_marker(lower_line: &str, marker: &str) -> bool {
+    if !marker.chars().all(|c| c.is_ascii_alphabetic()) {
+        return lower_line.contains(marker);
+    }
+    for (idx, _) in lower_line.match_indices(marker) {
+        let before_alnum = idx > 0
+            && lower_line[..idx]
+                .chars()
+                .next_back()
+                .map(|c| c.is_ascii_alphanumeric())
+                .unwrap_or(false);
+        let after_idx = idx + marker.len();
+        let after_alnum = lower_line[after_idx..]
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_alphanumeric())
+            .unwrap_or(false);
+        if !before_alnum && !after_alnum {
+            return true;
+        }
+    }
+    false
+}
+
 /// Cross-check quantitative claims and unconfirmed placeholders in `resume_markdown`
 /// against the local STAR/XYZ ledger `evidence_markdown`.
 pub fn audit_evidence_claims(resume_markdown: &str, evidence_markdown: &str) -> EvidenceAuditReport {
@@ -251,7 +275,7 @@ pub fn audit_evidence_claims(resume_markdown: &str, evidence_markdown: &str) -> 
         let lower = cleaned.to_ascii_lowercase();
 
         for marker in PLACEHOLDER_MARKERS {
-            if lower.contains(marker) {
+            if contains_placeholder_marker(&lower, marker) {
                 placeholders.push(PlaceholderHit {
                     line: line_no,
                     marker: (*marker).to_string(),

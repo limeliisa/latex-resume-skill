@@ -92,6 +92,9 @@ enum Commands {
         /// Optional path to evidence.md for cross-checking numeric claims and placeholders
         #[arg(long)]
         evidence: Option<PathBuf>,
+        /// Return exit code 2 when --evidence finds placeholders or unbacked numeric claims
+        #[arg(long, requires = "evidence")]
+        strict_evidence: bool,
     },
 
     /// Analyze bilingual JD keyword coverage, quantified impact density, and ATS readiness offline
@@ -451,6 +454,7 @@ fn run() -> Result<i32, String> {
             font_size,
             paper,
             evidence,
+            strict_evidence,
         } => {
             let text = fs::read_to_string(&source)
                 .map_err(|e| format!("Failed reading {}: {e}", source.display()))?;
@@ -458,10 +462,16 @@ fn run() -> Result<i32, String> {
             let paper = PaperSize::parse(&paper)?;
             let logos = known_logo_ids(&skill_dir)?;
             let report = lint_markdown(&text, &tpl, font_size, paper, &logos);
+            let mut strict_failed = false;
             if let Some(ev_path) = evidence {
                 let ev_text = fs::read_to_string(&ev_path)
                     .map_err(|e| format!("Failed reading evidence {}: {e}", ev_path.display()))?;
                 let ev_audit = audit_evidence_claims(&text, &ev_text);
+                if strict_evidence
+                    && (!ev_audit.placeholders.is_empty() || !ev_audit.unbacked_claims.is_empty())
+                {
+                    strict_failed = true;
+                }
                 let mut val = serde_json::to_value(&report).unwrap();
                 if let Some(obj) = val.as_object_mut() {
                     obj.insert(
@@ -473,7 +483,13 @@ fn run() -> Result<i32, String> {
             } else {
                 println!("{}", serde_json::to_string_pretty(&report).unwrap());
             }
-            Ok(if report.valid { 0 } else { 1 })
+            if !report.valid {
+                Ok(1)
+            } else if strict_failed {
+                Ok(2)
+            } else {
+                Ok(0)
+            }
         }
         Commands::Match {
             source,
