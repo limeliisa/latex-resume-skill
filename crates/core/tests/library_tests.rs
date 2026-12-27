@@ -303,4 +303,8 @@ fn library_cross_resume_diff_and_tailor_workflow() {
     assert_eq!(diff.to_ref, tailored.meta.id);
     assert!(diff.insertions >= 1);
     assert!(diff.lines.iter().any(|l| l.kind == "insert" && l.text.contains("低延迟撮合引擎")));
+
+    // Self-diff should be rejected clearly
+    let self_err = diff_two_resumes(&root, "starter-zh", "starter-zh").unwrap_err();
+    assert!(self_err.contains("itself"), "unexpected error: {self_err}");
 }

@@ -374,6 +374,10 @@ export function DiffModal({
   onRestore?: () => void;
   onClose: () => void;
 }) {
+  const [changesOnly, setChangesOnly] = useState(false);
+  const identical = diff.insertions === 0 && diff.deletions === 0;
+  const visibleLines = changesOnly ? diff.lines.filter((l) => l.kind !== 'equal') : diff.lines;
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
@@ -381,16 +385,41 @@ export function DiffModal({
           <h3>
             {onRestore ? '版本差异对比' : '跨简历对比 Diff'} · +{diff.insertions} / -{diff.deletions}
           </h3>
-          <button className="btn ghost icon-only" onClick={onClose}>
-            <X size={15} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {!identical && (
+              <button
+                className={`btn ${changesOnly ? 'active' : ''}`}
+                style={{ height: 26 }}
+                onClick={() => setChangesOnly((v) => !v)}
+              >
+                {changesOnly ? '显示全部行' : '仅看变更行'}
+              </button>
+            )}
+            <button className="btn ghost icon-only" onClick={onClose}>
+              <X size={15} />
+            </button>
+          </div>
         </div>
         <div className="modal-body">
           <div className="card-item-sub">
             基线：{diff.from_label} → 目标：{diff.to_label}
           </div>
+          {identical && (
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: 6,
+                background: 'var(--surface-subtle)',
+                border: '1px solid var(--border)',
+                color: 'var(--ink-secondary)',
+                fontSize: 12,
+              }}
+            >
+              两份内容的正文完全一致（+0 / -0）。
+            </div>
+          )}
           <div className="diff-table">
-            {diff.lines.map((line, idx) => (
+            {visibleLines.map((line, idx) => (
               <div key={idx} className={`diff-row ${line.kind}`}>
                 <span className="diff-num">{line.old_line ?? ''}</span>
                 <span className="diff-num">{line.new_line ?? ''}</span>
@@ -437,10 +466,12 @@ export function TailorResumeModal({
   const [tagsRaw, setTagsRaw] = useState('');
   const [jd, setJd] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
     if (!title.trim() || submitting) return;
     setSubmitting(true);
+    setError(null);
     try {
       await onTailor({
         source_id: baseMeta.id,
@@ -451,6 +482,8 @@ export function TailorResumeModal({
         jd,
       });
       onClose();
+    } catch (e) {
+      setError(String(e));
     } finally {
       setSubmitting(false);
     }
@@ -466,6 +499,20 @@ export function TailorResumeModal({
           </button>
         </div>
         <div className="modal-body">
+          {error && (
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: 6,
+                background: 'rgba(185, 28, 28, 0.08)',
+                border: '1px solid rgba(185, 28, 28, 0.3)',
+                color: 'var(--danger)',
+                fontSize: 12,
+              }}
+            >
+              定制失败：{error}
+            </div>
+          )}
           <div className="form-grid">
             <div className="form-field full">
               <label>新版本名称 *</label>

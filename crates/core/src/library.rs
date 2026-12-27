@@ -1065,6 +1065,12 @@ pub fn diff_two_resumes(
     left_id: &str,
     right_id: &str,
 ) -> Result<DiffResult, String> {
+    if left_id.trim() == right_id.trim() {
+        return Err(
+            "Cannot diff a resume against itself; use snapshot diff (diff_resume_versions) instead"
+                .to_string(),
+        );
+    }
     let left = get_resume(library_root, left_id)?;
     let right = get_resume(library_root, right_id)?;
     Ok(build_line_diff(
