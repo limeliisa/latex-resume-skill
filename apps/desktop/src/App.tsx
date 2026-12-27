@@ -12,6 +12,7 @@ import {
   PanelLeft,
   Pencil,
   Redo2,
+  Settings,
   Sparkles,
   Undo2,
   UserCircle2,
@@ -21,6 +22,7 @@ import {
   isTauriRuntime,
   type AtsMatchReport,
   type BootstrapPayload,
+  type DesktopPreferences,
   type DiffResult,
   type DocPreview,
   type DoctorReport,
@@ -48,6 +50,7 @@ import {
   LogoPickerModal,
   NewResumeModal,
   QuickSwitcherModal,
+  SettingsModal,
   TemplateDrawerModal,
 } from './components/Modals';
 import { classifyShortcut, formatSnapshotLabel } from './lib/shortcuts';
@@ -61,10 +64,18 @@ const DEFAULT_SELECTION: SelectionState = {
   linkHref: '',
 };
 
+const DEFAULT_PREFERENCES: DesktopPreferences = {
+  theme: 'system',
+  auto_save_ms: 650,
+  default_paper: 'a4',
+  default_engine: 'auto',
+};
+
 const DEMO_BOOTSTRAP: BootstrapPayload = {
   version: '0.8.0',
   library_root: 'private/library',
   skill_dir: 'skills/latex-resume',
+  preferences: DEFAULT_PREFERENCES,
   doctor: {
     ready: true,
     runtime: 'browser-preview-mock',
@@ -168,6 +179,7 @@ export default function App() {
   } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [libraryRoot, setLibraryRoot] = useState('');
+  const [preferences, setPreferences] = useState<DesktopPreferences>(DEFAULT_PREFERENCES);
   const [doctor, setDoctor] = useState<DoctorReport | null>(null);
   const [templates, setTemplates] = useState<TemplateApiItem[]>([]);
   const [logos, setLogos] = useState<LogoApiItem[]>([]);
@@ -199,6 +211,7 @@ export default function App() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [showEditMetaModal, setShowEditMetaModal] = useState(false);
   const [showQuickSwitcher, setShowQuickSwitcher] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showLogos, setShowLogos] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
@@ -258,6 +271,9 @@ export default function App() {
   const applyBootstrap = useCallback(
     async (payload: BootstrapPayload) => {
       setLibraryRoot(payload.library_root);
+      if (payload.preferences) {
+        setPreferences(payload.preferences);
+      }
       setDoctor(payload.doctor);
       setTemplates(payload.templates);
       setLogos(payload.logos);
@@ -286,6 +302,25 @@ export default function App() {
       }
     })();
   }, [applyBootstrap, flash]);
+
+  // Apply UI theme (light / dark / follow OS prefers-color-scheme)
+  useEffect(() => {
+    const apply = () => {
+      const resolved =
+        preferences.theme === 'system'
+          ? window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light'
+          : preferences.theme;
+      document.documentElement.dataset.theme = resolved;
+    };
+    apply();
+    if (preferences.theme === 'system' && window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      mq.addEventListener('change', apply);
+      return () => mq.removeEventListener('change', apply);
+    }
+  }, [preferences.theme]);
 
   // Debounced live offline ATS match calculation whenever resume source or JD changes
   useEffect(() => {
@@ -452,9 +487,9 @@ export default function App() {
       if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = window.setTimeout(() => {
         void persistAndCompile(nextSource, nextEvidence, nextJd, compile, false);
-      }, 650);
+      }, preferences.auto_save_ms);
     },
-    [activeResume, persistAndCompile]
+    [activeResume, persistAndCompile, preferences.auto_save_ms]
   );
 
   // Global desktop shortcuts: Cmd/Ctrl+S save+compile, Cmd/Ctrl+Shift+S snapshot, Cmd/Ctrl+K quick switcher, Esc close modals
@@ -477,6 +512,7 @@ export default function App() {
         void persistAndCompile(source, evidence, jd, true, false);
       } else if (action === 'close-modals') {
         setShowQuickSwitcher(false);
+        setShowSettingsModal(false);
         setShowEditMetaModal(false);
         setShowImportModal(false);
         setShowNewModal(false);
@@ -763,6 +799,13 @@ export default function App() {
               <Sparkles size={12} /> {doctor.ready ? `Rust · ${doctor.engine}` : '需准备引擎'}
             </span>
           )}
+          <button
+            className="btn ghost icon-only"
+            title="桌面端偏好设置、深色主题与整库备份"
+            onClick={() => setShowSettingsModal(true)}
+          >
+            <Settings size={15} />
+          </button>
         </div>
       </header>
 
@@ -1134,6 +1177,7 @@ export default function App() {
       {showNewModal && (
         <NewResumeModal
           templates={templates}
+          defaultPaper={preferences.default_paper}
           onClose={() => setShowNewModal(false)}
           onCreate={async (req) => {
             setShowNewModal(false);
@@ -1198,6 +1242,40 @@ export default function App() {
           onImportResume={() => setShowImportModal(true)}
           onSnapshot={() => void handleQuickSnapshot()}
           onClose={() => setShowQuickSwitcher(false)}
+        />
+      )}
+
+      {showSettingsModal && (
+        <SettingsModal
+          preferences={preferences}
+          libraryRoot={libraryRoot}
+          onSavePreferences={async (next) => {
+            if (!isTauriRuntime()) {
+              setPreferences(next);
+              return;
+            }
+            const saved = await desktopApi.updatePreferences(next);
+            setPreferences(saved);
+            flash('ok', '已保存偏好设置');
+          }}
+          onBackupLibrary={async (destZip) => {
+            await flushPendingSave();
+            const rep = await desktopApi.exportFullBackup(destZip);
+            flash('ok', `整库已备份（${rep.resume_count} 份简历 · ${rep.doc_count} 份文档）`);
+            return `备份完成：${rep.resume_count} 份简历、${rep.doc_count} 份文档（${rep.total_files} 个文件，SHA-256: ${rep.archive_sha256.slice(0, 16)}…）`;
+          }}
+          onRestoreLibrary={async (zipPath, strategy) => {
+            await flushPendingSave();
+            const rep = await desktopApi.restoreFullBackup(zipPath, strategy);
+            setResumes(await desktopApi.listResumes());
+            setDocs(await desktopApi.listDocs());
+            flash(
+              'ok',
+              `已校验并恢复 ${rep.restored_resumes.length + rep.renamed_resumes.length} 份简历`
+            );
+            return `校验 ${rep.verified_files} 个文件通过：恢复 ${rep.restored_resumes.length}、重命名 ${rep.renamed_resumes.length}、跳过 ${rep.skipped_resumes.length} 份简历；恢复 ${rep.restored_docs} 份文档。`;
+          }}
+          onClose={() => setShowSettingsModal(false)}
         />
       )}
 

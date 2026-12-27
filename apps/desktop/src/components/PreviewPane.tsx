@@ -188,7 +188,7 @@ export function PreviewPane({
       {showReport && verification && (
         <div
           style={{
-            background: '#ffffff',
+            background: 'var(--surface)',
             borderBottom: '1px solid var(--border)',
             padding: '10px 14px',
             fontSize: 12,

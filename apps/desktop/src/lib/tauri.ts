@@ -164,10 +164,36 @@ export interface DiffResult {
   }>;
 }
 
+export interface DesktopPreferences {
+  theme: 'system' | 'light' | 'dark';
+  auto_save_ms: number;
+  default_paper: 'a4' | 'letter';
+  default_engine: 'auto' | 'tectonic' | 'xelatex';
+}
+
+export interface BackupExportReport {
+  output_path: string;
+  total_files: number;
+  total_bytes: number;
+  resume_count: number;
+  doc_count: number;
+  archive_sha256: string;
+}
+
+export interface BackupRestoreReport {
+  restored_resumes: string[];
+  renamed_resumes: Array<[string, string]>;
+  skipped_resumes: string[];
+  restored_docs: number;
+  skipped_docs: number;
+  verified_files: number;
+}
+
 export interface BootstrapPayload {
   version: string;
   library_root: string;
   skill_dir: string;
+  preferences: DesktopPreferences;
   doctor: DoctorReport;
   templates: TemplateApiItem[];
   logos: LogoApiItem[];
@@ -244,6 +270,12 @@ export const desktopApi = {
   bootstrap: () => invoke<BootstrapPayload>('bootstrap_app'),
   runSetup: () => invoke<DoctorReport>('run_environment_setup'),
   setLibraryDir: (newDir: string) => invoke<BootstrapPayload>('set_library_directory', { newDir }),
+  updatePreferences: (preferences: DesktopPreferences) =>
+    invoke<DesktopPreferences>('update_desktop_preferences', { preferences }),
+  exportFullBackup: (destZip: string) =>
+    invoke<BackupExportReport>('export_full_library_backup', { destZip }),
+  restoreFullBackup: (zipPath: string, strategy: 'skip' | 'rename') =>
+    invoke<BackupRestoreReport>('restore_full_library_backup', { zipPath, strategy }),
   openLibraryDir: () => invoke<void>('open_library_directory'),
   listResumes: () => invoke<ResumeMeta[]>('list_library_resumes'),
   openResume: (id: string) => invoke<ResumeDetail>('open_library_resume', { id }),
