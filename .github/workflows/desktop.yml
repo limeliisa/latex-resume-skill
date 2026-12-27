@@ -1,0 +1,170 @@
+name: Build cross-platform desktop app (Tauri v2)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'crates/core/**'
+      - 'skills/latex-resume/assets/**'
+      - 'skills/latex-resume/SKILL.md'
+      - 'skills/latex-resume/scripts/downloads.json'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.ref != 'refs/heads/main' }}
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+            bundles: deb
+          - os: macos-latest
+            platform: macos-arm64
+            bundles: app,dmg
+          - os: windows-latest
+            platform: windows-x64
+            bundles: nsis,msi
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'apps/desktop/src-tauri -> target'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+
+      - name: Install Linux WebKitGTK & Tauri system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libxdo-dev
+
+      - name: Test and build desktop frontend
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Lint and test Tauri Rust backend
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Build native Tauri v2 desktop installers (${{ matrix.bundles }})
+        working-directory: apps/desktop
+        env:
+          CI: 'true'
+        run: npx tauri build --bundles "${{ matrix.bundles }}"
+
+      - name: Collect installers and SHA-256 checksums
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          set -euo pipefail
+          OUT="release-assets"
+          rm -rf "$OUT"
+          mkdir -p "$OUT"
+          BUNDLE_DIR="src-tauri/target/release/bundle"
+
+          find "$BUNDLE_DIR" -maxdepth 3 -type f \( \
+            -name '*.dmg' -o \
+            -name '*.deb' -o \
+            -name '*.msi' -o \
+            -name '*-setup.exe' \
+          \) -print0 | while IFS= read -r -d '' f; do
+            base="$(basename "$f")"
+            clean="${base// /-}"
+            cp "$f" "$OUT/$clean"
+          done
+
+          if [ "$RUNNER_OS" = "macOS" ] && [ -d "$BUNDLE_DIR/macos/LaTeX Resume Studio.app" ]; then
+            ditto -c -k --sequesterRsrc --keepParent \
+              "$BUNDLE_DIR/macos/LaTeX Resume Studio.app" \
+              "$OUT/LaTeX-Resume-Studio-macos-arm64.app.zip"
+          fi
+
+          ls -lh "$OUT"
+          (
+            cd "$OUT"
+            if command -v sha256sum >/dev/null 2>&1; then
+              sha256sum * | sed -E 's/^([0-9a-fA-F]+) [ *]/\1  /' | tr -d '\r' > "../SHA256SUMS-${{ matrix.platform }}.txt"
+            else
+              shasum -a 256 * | sed -E 's/^([0-9a-fA-F]+) [ *]/\1  /' | tr -d '\r' > "../SHA256SUMS-${{ matrix.platform }}.txt"
+            fi
+            mv "../SHA256SUMS-${{ matrix.platform }}.txt" .
+            cat "SHA256SUMS-${{ matrix.platform }}.txt"
+
+            {
+              echo "### Desktop Installers (${{ matrix.platform }})"
+              echo ""
+              echo "| File | Size | SHA-256 |"
+              echo "| --- | ---: | --- |"
+              while read -r hash fname; do
+                size="$(ls -lh "$fname" | awk '{print $5}')"
+                echo "| \`$fname\` | $size | \`$hash\` |"
+              done < "SHA256SUMS-${{ matrix.platform }}.txt"
+            } >> "$GITHUB_STEP_SUMMARY"
+          )
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-installers-${{ matrix.platform }}
+          path: apps/desktop/release-assets/*
+          if-no-files-found: error
+
+  publish-release:
+    needs: build-desktop
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-installers-*
+          path: release-dist
+          merge-multiple: true
+
+      - name: Merge desktop SHA-256 checksums and upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd release-dist
+          cat SHA256SUMS-*.txt | sort > SHA256SUMS-desktop.txt
+          rm -f SHA256SUMS-linux-*.txt SHA256SUMS-macos-*.txt SHA256SUMS-windows-*.txt
+          ls -lh
+
+          if ! gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "${{ github.repository }}" --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" --repo "${{ github.repository }}" --clobber ./*
