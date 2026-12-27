@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Copy,
+  ExternalLink,
   FileArchive,
   FileImage,
   FileText,
@@ -33,6 +34,7 @@ interface SidebarProps {
   onOpenDoc: (docId: string) => void;
   onDeleteDoc: (docId: string) => void;
   onChangeLibraryDir: () => void;
+  onOpenLibraryDir: () => void;
 }
 
 const DOC_CATEGORY_LABELS: Record<string, string> = {
@@ -79,6 +81,7 @@ export function Sidebar({
   onOpenDoc,
   onDeleteDoc,
   onChangeLibraryDir,
+  onOpenLibraryDir,
 }: SidebarProps) {
   const [tab, setTab] = useState<'resumes' | 'history' | 'docs'>('resumes');
   const [query, setQuery] = useState('');
@@ -351,14 +354,24 @@ export function Sidebar({
         <span className="sidebar-path" title={libraryRoot}>
           库目录: {libraryRoot}
         </span>
-        <button
-          className="btn ghost icon-only"
-          style={{ width: 24, height: 24 }}
-          title="切换本地简历库目录"
-          onClick={onChangeLibraryDir}
-        >
-          <FolderOpen size={13} />
-        </button>
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button
+            className="btn ghost icon-only"
+            style={{ width: 24, height: 24 }}
+            title="在系统文件管理器中打开简历库目录"
+            onClick={onOpenLibraryDir}
+          >
+            <ExternalLink size={13} />
+          </button>
+          <button
+            className="btn ghost icon-only"
+            style={{ width: 24, height: 24 }}
+            title="切换本地简历库目录"
+            onClick={onChangeLibraryDir}
+          >
+            <FolderOpen size={13} />
+          </button>
+        </div>
       </div>
     </aside>
   );

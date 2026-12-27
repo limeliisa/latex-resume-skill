@@ -534,6 +534,15 @@ export default function App() {
     }
   };
 
+  const handleOpenLibraryDir = async () => {
+    if (!isTauriRuntime()) return;
+    try {
+      await desktopApi.openLibraryDir();
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -719,6 +728,7 @@ export default function App() {
             }
           }}
           onChangeLibraryDir={handleChangeLibraryDir}
+          onOpenLibraryDir={handleOpenLibraryDir}
         />
 
         <section className="editor-pane">

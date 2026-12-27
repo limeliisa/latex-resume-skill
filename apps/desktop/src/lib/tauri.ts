@@ -200,6 +200,7 @@ export const desktopApi = {
   bootstrap: () => invoke<BootstrapPayload>('bootstrap_app'),
   runSetup: () => invoke<DoctorReport>('run_environment_setup'),
   setLibraryDir: (newDir: string) => invoke<BootstrapPayload>('set_library_directory', { newDir }),
+  openLibraryDir: () => invoke<void>('open_library_directory'),
   listResumes: () => invoke<ResumeMeta[]>('list_library_resumes'),
   openResume: (id: string) => invoke<ResumeDetail>('open_library_resume', { id }),
   createResume: (req: {

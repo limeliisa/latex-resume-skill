@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use tauri::{Manager, State};
+use tauri_plugin_opener::OpenerExt;
 
 use latex_resume_core::build::EngineChoice;
 use latex_resume_core::library::{
@@ -623,6 +624,19 @@ fn read_asset_data_url(state: State<'_, AppState>, path: String) -> Result<Strin
 }
 
 #[tauri::command]
+fn open_library_directory(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    fs::create_dir_all(&rt.library_root)
+        .map_err(|e| format!("Failed ensuring library directory: {e}"))?;
+    app.opener()
+        .open_path(rt.library_root.to_string_lossy().as_ref(), None::<&str>)
+        .map_err(|e| format!("Failed opening library directory: {e}"))
+}
+
+#[tauri::command]
 fn get_template_thumbnail(
     state: State<'_, AppState>,
     filename: String,
@@ -654,6 +668,7 @@ pub fn run() {
             bootstrap_app,
             run_environment_setup,
             set_library_directory,
+            open_library_directory,
             list_library_resumes,
             open_library_resume,
             create_library_resume,
