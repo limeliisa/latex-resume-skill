@@ -64,7 +64,7 @@ git checkout -b feat/your-topic upstream/main
 ```
 
 常用 `type`：`feat`、`fix`、`refactor`、`docs`、`test`、`chore`、`ci`、`perf`。
-常用 `scope`：`core`、`templates`、`editor`、`skill`、`logos`、`ci`、`docs`。
+常用 `scope`：`core`、`library`、`desktop`、`templates`、`editor`、`skill`、`logos`、`ci`、`docs`。
 
 示例：
 - `feat(core): add US Letter paper option to markdown emitter`
@@ -90,29 +90,40 @@ git checkout -b feat/your-topic upstream/main
 
 在发起 PR 前，请按改动范围运行对应的本地检查（完整命令见 [README.md](README.md) 与 `.github/workflows/verify.yml`）：
 
-1. **Rust 核心（若已合入 v0.7+ 纯 Rust 架构）**：
+1. **Rust 核心工作区（`crates/core` + `crates/cli`）**：
    ```bash
-   cargo clippy --all-targets -- -D warnings
-   cargo test --locked
+   cargo clippy --workspace --all-targets -- -D warnings
+   cargo test --workspace --locked
    cargo build --release --locked
    ```
-2. **模板同步与零依赖兼容脚本**：
+2. **Tauri v2 桌面工作台（涉及 `apps/desktop/` 或 `crates/core/` 时）**：
+   ```bash
+   cd apps/desktop
+   npm ci
+   npm test
+   npm run build
+   cd src-tauri
+   cargo clippy --all-targets -- -D warnings
+   cargo test --locked
+   ```
+   > Linux 本地构建桌面端需先安装 `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev`。
+3. **模板同步与零依赖兼容脚本**：
    ```bash
    ./target/release/latex-resume sync-templates
    git diff --exit-code -- skills/latex-resume/assets/templates/*.tex
    python3 -m unittest discover -s tests -v
    ```
-3. **前端编辑器（涉及 `frontend/`、`package.json` 或模板元数据时）**：
+4. **浏览器模式前端编辑器（涉及 `frontend/`、`package.json` 或模板元数据时）**：
    ```bash
    npm ci
    npm run build
    npm test
    git diff --exit-code -- skills/latex-resume/assets/editor/bundle.js skills/latex-resume/assets/editor/bundle.css skills/latex-resume/assets/editor/THIRD_PARTY_NOTICES.md
    ```
-4. **端到端真实编译与视觉复核**：
+5. **端到端真实编译与视觉复核**：
    - 对受影响的模板/样例执行真实编译与 `verification.json` 检查（全文一致、页数达标、0 字形越界、0 TeX 字体/溢出告警）。
    - 若涉及排版、字体、图标或编辑器纸张视图，**必须打开生成的逐页 PNG 目视检查**并在 PR 说明中写明检查范围。
-5. **变更日志**：对用户可见的功能、修复或兼容性变更，请同步更新 [CHANGELOG.md](CHANGELOG.md) 的 `[Unreleased]`（或目标版本）条目。
+6. **变更日志**：对用户可见的功能、修复或兼容性变更，请同步更新 [CHANGELOG.md](CHANGELOG.md) 的 `[Unreleased]`（或目标版本）条目。
 
 ---
 
