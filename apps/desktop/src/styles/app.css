@@ -112,6 +112,21 @@ button:disabled {
   border: 1px solid var(--border);
   font-weight: 500;
   font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.resume-title-pill.editable:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.kbd-hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+  white-space: nowrap;
 }
 
 .status-pill {
@@ -821,4 +836,34 @@ button:disabled {
 .form-field label {
   font-weight: 500;
   color: var(--ink-secondary);
+}
+
+.quick-switcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.quick-switcher-item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.quick-switcher-item.focused,
+.quick-switcher-item:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.quick-switcher-item.current {
+  border-left: 3px solid var(--accent);
 }

@@ -4,11 +4,13 @@ import {
   AlertTriangle,
   Bold,
   Code2,
+  Command,
   Eye,
   Image as ImageIcon,
   LayoutTemplate,
   Link2,
   PanelLeft,
+  Pencil,
   Redo2,
   Sparkles,
   Undo2,
@@ -39,11 +41,14 @@ import { PreviewPane } from './components/PreviewPane';
 import {
   DiffModal,
   DocViewerModal,
+  EditMetaModal,
   LinkModal,
   LogoPickerModal,
   NewResumeModal,
+  QuickSwitcherModal,
   TemplateDrawerModal,
 } from './components/Modals';
+import { classifyShortcut, formatSnapshotLabel } from './lib/shortcuts';
 
 const DEFAULT_SELECTION: SelectionState = {
   bold: false,
@@ -153,6 +158,12 @@ const DEMO_BOOTSTRAP: BootstrapPayload = {
 export default function App() {
   const editorRef = useRef<PaperEditorHandle | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
+  const pendingDraftRef = useRef<{
+    resumeId: string;
+    source: string;
+    evidence: string;
+    jd: string;
+  } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [libraryRoot, setLibraryRoot] = useState('');
   const [doctor, setDoctor] = useState<DoctorReport | null>(null);
@@ -182,6 +193,8 @@ export default function App() {
   const [buildError, setBuildError] = useState<string | null>(null);
 
   const [showNewModal, setShowNewModal] = useState(false);
+  const [showEditMetaModal, setShowEditMetaModal] = useState(false);
+  const [showQuickSwitcher, setShowQuickSwitcher] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showLogos, setShowLogos] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
@@ -308,6 +321,11 @@ export default function App() {
       autoSnapshot = true
     ) => {
       if (!activeResume || !isTauriRuntime()) return;
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      pendingDraftRef.current = null;
       const rid = activeResume.meta.id;
       setSaving(true);
       try {
@@ -336,40 +354,129 @@ export default function App() {
     [activeResume, doctor?.ready, flash, runCompile]
   );
 
+  const flushPendingSave = useCallback(async () => {
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const pending = pendingDraftRef.current;
+    if (!pending || !isTauriRuntime()) return;
+    pendingDraftRef.current = null;
+    try {
+      const saved = await desktopApi.saveResume(pending.resumeId, {
+        source: pending.source,
+        evidence: pending.evidence,
+        jd: pending.jd,
+        auto_snapshot: false,
+      });
+      setResumes((prev) => prev.map((r) => (r.id === pending.resumeId ? saved.meta : r)));
+    } catch {
+      // ignore flush error so user can still switch safely
+    }
+  }, []);
+
+  const handleSelectResume = useCallback(
+    async (id: string) => {
+      if (!isTauriRuntime()) return;
+      if (activeResume?.meta.id === id) return;
+      await flushPendingSave();
+      try {
+        const detail = await desktopApi.openResume(id);
+        await applyActiveResume(detail);
+      } catch (err) {
+        flash('danger', err instanceof Error ? err.message : String(err));
+      }
+    },
+    [activeResume?.meta.id, applyActiveResume, flash, flushPendingSave]
+  );
+
+  const handleQuickSnapshot = useCallback(async () => {
+    if (!activeResume || !isTauriRuntime()) return;
+    const rid = activeResume.meta.id;
+    try {
+      await flushPendingSave();
+      await desktopApi.saveResume(rid, {
+        source,
+        evidence,
+        jd,
+        auto_snapshot: false,
+      });
+      const snap = await desktopApi.createSnapshot(rid, formatSnapshotLabel());
+      setActiveResume((cur) =>
+        cur && cur.meta.id === rid ? { ...cur, snapshots: [snap, ...cur.snapshots] } : cur
+      );
+      setResumes(await desktopApi.listResumes());
+      flash('ok', `已保存里程碑快照：${snap.label}`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  }, [activeResume, evidence, flash, flushPendingSave, jd, source]);
+
   const scheduleAutoSave = useCallback(
     (nextSource: string, nextEvidence: string, nextJd: string, compile: boolean) => {
       if (compile) setDirtySinceBuild(true);
+      if (activeResume) {
+        pendingDraftRef.current = {
+          resumeId: activeResume.meta.id,
+          source: nextSource,
+          evidence: nextEvidence,
+          jd: nextJd,
+        };
+      }
       if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = window.setTimeout(() => {
         void persistAndCompile(nextSource, nextEvidence, nextJd, compile, false);
       }, 650);
     },
-    [persistAndCompile]
+    [activeResume, persistAndCompile]
   );
 
-  // Keyboard shortcuts: Cmd/Ctrl+S saves + auto snapshot; Cmd/Ctrl+Enter compiles immediately
+  // Global desktop shortcuts: Cmd/Ctrl+S save+compile, Cmd/Ctrl+Shift+S snapshot, Cmd/Ctrl+K quick switcher, Esc close modals
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      if (e.key.toLowerCase() === 's') {
+      const action = classifyShortcut(e);
+      if (!action) return;
+      if (action === 'save') {
         e.preventDefault();
         void persistAndCompile(source, evidence, jd, true, true);
-        flash('ok', '已保存并记录版本快照');
-      } else if (e.key === 'Enter' && activeResume) {
+        flash('ok', '已保存并触发 LaTeX 预览');
+      } else if (action === 'snapshot' && activeResume) {
+        e.preventDefault();
+        void handleQuickSnapshot();
+      } else if (action === 'quick-switch') {
+        e.preventDefault();
+        setShowQuickSwitcher((v) => !v);
+      } else if (action === 'compile' && activeResume) {
         e.preventDefault();
         void persistAndCompile(source, evidence, jd, true, false);
+      } else if (action === 'close-modals') {
+        setShowQuickSwitcher(false);
+        setShowEditMetaModal(false);
+        setShowNewModal(false);
+        setShowTemplates(false);
+        setShowLogos(false);
+        setShowLinkModal(false);
+        setDiffModal(null);
+        setDocPreviewModal(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeResume, evidence, flash, jd, persistAndCompile, source]);
+  }, [activeResume, evidence, flash, handleQuickSnapshot, jd, persistAndCompile, source]);
 
-  const handleMetaUpdate = async (patch: {
-    template_id?: string;
-    paper?: string;
-    font_size?: number;
-    pages?: number;
-  }) => {
+  const handleMetaUpdate = async (
+    patch: {
+      title?: string;
+      target_role?: string;
+      company?: string;
+      tags?: string[];
+      template_id?: string;
+      paper?: string;
+      font_size?: number;
+      pages?: number;
+    },
+    recompile = true
+  ) => {
     if (!activeResume) return;
     if (!isTauriRuntime()) {
       setActiveResume((cur) => (cur ? { ...cur, meta: { ...cur.meta, ...patch } } : cur));
@@ -379,9 +486,13 @@ export default function App() {
       const updated = await desktopApi.updateResumeMeta(activeResume.meta.id, patch);
       setActiveResume((cur) => (cur ? { ...cur, meta: updated } : cur));
       setResumes((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-      setDirtySinceBuild(true);
-      if (doctor?.ready) {
-        await runCompile(updated.id);
+      if (recompile) {
+        setDirtySinceBuild(true);
+        if (doctor?.ready) {
+          await runCompile(updated.id);
+        }
+      } else {
+        flash('ok', '已更新简历元信息');
       }
     } catch (err) {
       flash('danger', err instanceof Error ? err.message : String(err));
@@ -559,10 +670,23 @@ export default function App() {
             <span>LaTeX Resume Studio</span>
           </div>
           {activeResume && (
-            <span className="resume-title-pill" title={activeResume.meta.title}>
-              {activeResume.meta.title}
-            </span>
+            <button
+              className="resume-title-pill editable"
+              title="点击编辑简历名称、岗位、公司与标签"
+              onClick={() => setShowEditMetaModal(true)}
+            >
+              <span>{activeResume.meta.title}</span>
+              <Pencil size={11} />
+            </button>
           )}
+          <button
+            className="btn ghost"
+            style={{ height: 26, padding: '0 8px', fontSize: 12 }}
+            title="快速切换简历 (Cmd/Ctrl+K)"
+            onClick={() => setShowQuickSwitcher(true)}
+          >
+            <Command size={12} /> K
+          </button>
         </div>
 
         <div className="topbar-center">
@@ -634,18 +758,13 @@ export default function App() {
           activeResumeId={activeResume?.meta.id || null}
           snapshots={activeResume?.snapshots || []}
           docs={docs}
-          onSelectResume={async (id) => {
-            if (!isTauriRuntime()) return;
-            try {
-              const detail = await desktopApi.openResume(id);
-              await applyActiveResume(detail);
-            } catch (err) {
-              flash('danger', err instanceof Error ? err.message : String(err));
-            }
-          }}
+          onSelectResume={(id) => void handleSelectResume(id)}
           onNewResume={() => setShowNewModal(true)}
           onDuplicateResume={async (id) => {
             if (!isTauriRuntime()) return;
+            if (activeResume?.meta.id === id) {
+              await flushPendingSave();
+            }
             try {
               const detail = await desktopApi.duplicateResume(id);
               setResumes(await desktopApi.listResumes());
@@ -657,6 +776,13 @@ export default function App() {
           }}
           onDeleteResume={async (id) => {
             if (!isTauriRuntime()) return;
+            if (activeResume?.meta.id === id || pendingDraftRef.current?.resumeId === id) {
+              if (debounceTimerRef.current) {
+                window.clearTimeout(debounceTimerRef.current);
+                debounceTimerRef.current = null;
+              }
+              pendingDraftRef.current = null;
+            }
             try {
               const list = await desktopApi.deleteResume(id);
               setResumes(list);
@@ -982,6 +1108,25 @@ export default function App() {
               flash('danger', err instanceof Error ? err.message : String(err));
             }
           }}
+        />
+      )}
+
+      {showEditMetaModal && activeResume && (
+        <EditMetaModal
+          meta={activeResume.meta}
+          onClose={() => setShowEditMetaModal(false)}
+          onSave={(patch) => void handleMetaUpdate(patch, false)}
+        />
+      )}
+
+      {showQuickSwitcher && (
+        <QuickSwitcherModal
+          resumes={resumes}
+          activeResumeId={activeResume?.meta.id || null}
+          onSelectResume={(id) => void handleSelectResume(id)}
+          onNewResume={() => setShowNewModal(true)}
+          onSnapshot={() => void handleQuickSnapshot()}
+          onClose={() => setShowQuickSwitcher(false)}
         />
       )}
 
