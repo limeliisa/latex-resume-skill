@@ -167,3 +167,54 @@ fn import_markdown_and_pdf_extracts_text_and_archives_original_pdf() {
         .is_err()
     );
 }
+
+#[test]
+fn import_blocks_avatar_path_traversal_and_falls_back_on_stale_legacy_settings() {
+    let tmp = TempGuard(temp_dir("sec-fallback"));
+    let lib_root = tmp.0.join("library");
+    let outside_png = tmp.0.join("secret.png");
+    let tiny_png: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8,
+        0xCF, 0xC0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xDD, 0x8D, 0xB0, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    fs::write(&outside_png, tiny_png).unwrap();
+
+    let ws = tmp.0.join("stale-ws");
+    fs::create_dir_all(&ws).unwrap();
+    fs::write(
+        ws.join("resume.md"),
+        "# 越界测试\n![avatar:../secret.png]\n杭州 · test@example.com\n## 工作经历\n- 示例要点。\n",
+    )
+    .unwrap();
+    fs::write(
+        ws.join("editor-settings.json"),
+        r#"{"template":"nonexistent-tpl","paper":"b5","font_size":99.0,"pages":1}"#,
+    )
+    .unwrap();
+
+    let imported = import_resume_into_library(
+        &lib_root,
+        &skill_dir(),
+        ImportResumeRequest {
+            source_path: ws,
+            title: None,
+            target_role: String::new(),
+            company: String::new(),
+            tags: vec![],
+            template_id: None,
+            paper: None,
+            archive_original: false,
+        },
+    )
+    .unwrap();
+
+    assert!(imported.resume.meta.avatar.is_none(), "traversal avatar must not be imported");
+    assert_eq!(imported.resume.meta.template_id, "classic");
+    assert_eq!(imported.resume.meta.paper, "a4");
+    assert_eq!(imported.resume.meta.font_size, 10.5);
+    assert!(imported.warnings.iter().any(|w| w.contains("越界")));
+    assert!(imported.warnings.iter().any(|w| w.contains("classic")));
+}

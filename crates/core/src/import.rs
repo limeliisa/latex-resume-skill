@@ -10,6 +10,8 @@ use crate::library::{
     CreateResumeRequest, ResumeDetail, SaveResumeRequest, UpdateDocMetaRequest, create_resume,
     ensure_library, import_doc_file, save_resume_content, set_resume_avatar, update_doc_meta,
 };
+use crate::markdown::validate_font_size;
+use crate::templates::{PaperSize, get_template};
 use crate::verify::extract_pdf_lines;
 
 const SECTION_HEADINGS: &[&str] = &[
@@ -204,6 +206,31 @@ fn normalize_plain_text_to_markdown(lines: &[String], fallback_title: &str) -> S
     joined
 }
 
+fn resolve_contained_avatar(base_dir: &Path, av_ref: &str) -> Result<Option<PathBuf>, String> {
+    let rel = Path::new(av_ref);
+    if rel.is_absolute() {
+        return Err(format!("已拦截绝对路径头像引用（仅允许相对目录内文件）：{av_ref}"));
+    }
+    let candidate = base_dir.join(rel);
+    if !candidate.exists() {
+        return Ok(None);
+    }
+    let canon_base = base_dir
+        .canonicalize()
+        .map_err(|e| format!("Failed resolving import directory: {e}"))?;
+    let canon_cand = candidate
+        .canonicalize()
+        .map_err(|e| format!("Failed resolving avatar path: {e}"))?;
+    if !canon_cand.starts_with(&canon_base) {
+        return Err(format!("已拦截越界头像路径引用：{av_ref}"));
+    }
+    if canon_cand.is_file() {
+        Ok(Some(canon_cand))
+    } else {
+        Ok(None)
+    }
+}
+
 /// Import an existing Markdown file, legacy `private/<name>/` workspace directory,
 /// or text-based PDF resume directly into the local Resume Library.
 pub fn import_resume_into_library(
@@ -255,26 +282,37 @@ pub fn import_resume_into_library(
             if req.template_id.is_none()
                 && let Some(t) = parsed.template
             {
-                template_id = t;
+                if get_template(skill_dir, &t).is_ok() {
+                    template_id = t;
+                } else {
+                    warnings.push(format!("旧工作区模板 '{t}' 不存在，已回退为默认 classic 模板。"));
+                }
             }
             if req.paper.is_none()
                 && let Some(p) = parsed.paper
             {
-                paper = p;
+                if PaperSize::parse(&p).is_ok() {
+                    paper = p;
+                } else {
+                    warnings.push(format!("旧工作区纸张设置 '{p}' 无效，已回退为 a4。"));
+                }
             }
             if let Some(fsz) = parsed.font_size {
-                font_size = fsz;
+                if validate_font_size(fsz).is_ok() {
+                    font_size = fsz;
+                } else {
+                    warnings.push(format!("旧工作区字号 {fsz} 超出范围，已回退为 10.5pt。"));
+                }
             }
             if let Some(pg) = parsed.pages {
-                pages = pg;
+                pages = pg.clamp(1, 20);
             }
         }
         if let Some(av_ref) = find_avatar_ref(&raw_markdown) {
-            let candidate = src.join(&av_ref);
-            if candidate.is_file() {
-                avatar_source = Some(candidate);
-            } else {
-                warnings.push(format!("未在旧工作区找到引用头像文件：{av_ref}"));
+            match resolve_contained_avatar(src, &av_ref) {
+                Ok(Some(found)) => avatar_source = Some(found),
+                Ok(None) => warnings.push(format!("未在旧工作区找到引用头像文件：{av_ref}")),
+                Err(msg) => warnings.push(msg),
             }
         }
         inferred_title = extract_h1_title(&raw_markdown).or_else(|| {
@@ -301,9 +339,10 @@ pub fn import_resume_into_library(
                 if let Some(av_ref) = find_avatar_ref(&raw_markdown)
                     && let Some(parent) = src.parent()
                 {
-                    let candidate = parent.join(&av_ref);
-                    if candidate.is_file() {
-                        avatar_source = Some(candidate);
+                    match resolve_contained_avatar(parent, &av_ref) {
+                        Ok(Some(found)) => avatar_source = Some(found),
+                        Ok(None) => {}
+                        Err(msg) => warnings.push(msg),
                     }
                 }
                 inferred_title = extract_h1_title(&raw_markdown).or(Some(stem));
