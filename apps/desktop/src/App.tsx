@@ -1,0 +1,1054 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
+import {
+  AlertTriangle,
+  Bold,
+  Code2,
+  Eye,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Link2,
+  PanelLeft,
+  Redo2,
+  Sparkles,
+  Undo2,
+  UserCircle2,
+} from 'lucide-react';
+import {
+  desktopApi,
+  isTauriRuntime,
+  type BootstrapPayload,
+  type DiffResult,
+  type DocPreview,
+  type DoctorReport,
+  type LibraryDoc,
+  type LintReport,
+  type LogoApiItem,
+  type ResumeDetail,
+  type ResumeMeta,
+  type TemplateApiItem,
+  type VerificationReport,
+} from './lib/tauri';
+import {
+  TiptapPaperEditor,
+  type PaperEditorHandle,
+  type SelectionState,
+} from './components/TiptapPaperEditor';
+import { Sidebar } from './components/Sidebar';
+import { PreviewPane } from './components/PreviewPane';
+import {
+  DiffModal,
+  DocViewerModal,
+  LinkModal,
+  LogoPickerModal,
+  NewResumeModal,
+  TemplateDrawerModal,
+} from './components/Modals';
+
+const DEFAULT_SELECTION: SelectionState = {
+  bold: false,
+  fontSize: null,
+  logoSize: null,
+  isLogo: false,
+  isLink: false,
+  linkHref: '',
+};
+
+const DEMO_BOOTSTRAP: BootstrapPayload = {
+  version: '0.8.0',
+  library_root: 'private/library',
+  skill_dir: 'skills/latex-resume',
+  doctor: {
+    ready: true,
+    runtime: 'browser-preview-mock',
+    version: '0.8.0',
+    skill_dir: 'skills/latex-resume',
+    workspace: '.',
+    engine: 'tectonic',
+    engine_path: 'tectonic',
+    fonts_ready: true,
+    templates_count: 1,
+    logos_count: 0,
+    missing: [],
+  },
+  templates: [
+    {
+      id: 'classic',
+      name: '经典单栏',
+      english_name: 'Classic',
+      category: 'general',
+      category_label: '通用工程',
+      description: '简洁单栏中文/英文通用模板',
+      thumbnail: 'classic.png',
+      thumbnails: { zh: 'classic.png', en: 'classic-en.png' },
+      layout: {
+        columns: 1,
+        header_align: 'center',
+        section_style: 'rule',
+        accent_color: '#1f2937',
+        body_color: '#262626',
+        muted_color: '#5a6472',
+        link_color: '#1d4ed8',
+        english_font: 'sans',
+        name_size: 22,
+        section_size: 13,
+        margins: { top: 10, bottom: 10, left: 10, right: 10 },
+      },
+    },
+  ],
+  logos: [],
+  resumes: [
+    {
+      id: 'starter-zh',
+      title: '中文示例简历（虚构）',
+      target_role: '软件工程师',
+      company: '星澜实验室',
+      tags: ['示例', 'Rust'],
+      lang: 'zh',
+      template_id: 'classic',
+      paper: 'a4',
+      font_size: 10.5,
+      pages: 1,
+      avatar: null,
+      created_at: '2026-12-27T10:00:00Z',
+      updated_at: '2026-12-27T10:00:00Z',
+      snapshot_count: 1,
+      last_build_passed: true,
+      last_build_at: '2026-12-27T10:00:00Z',
+    },
+  ],
+  active_resume_id: 'starter-zh',
+  active_resume: {
+    meta: {
+      id: 'starter-zh',
+      title: '中文示例简历（虚构）',
+      target_role: '软件工程师',
+      company: '星澜实验室',
+      tags: ['示例', 'Rust'],
+      lang: 'zh',
+      template_id: 'classic',
+      paper: 'a4',
+      font_size: 10.5,
+      pages: 1,
+      avatar: null,
+      created_at: '2026-12-27T10:00:00Z',
+      updated_at: '2026-12-27T10:00:00Z',
+      snapshot_count: 1,
+      last_build_passed: true,
+      last_build_at: '2026-12-27T10:00:00Z',
+    },
+    source:
+      '# 林知遥（虚构示例）\n杭州 · example@example.com · [作品集](https://example.com)\n## 工作经历\n### 星澜实验室（虚构） | 软件工程师 | 2024.07–2026.09\n- 负责知识检索工具的服务端与界面开发，建立包含 **120 个场景** 的回归集。\n## 教育经历\n### 明川学院（虚构） | 计算机科学学士 | 2020.09–2024.06\n主修：数据结构、数据库、软件工程。\n',
+    evidence: '# 证据台账\n记录真实量化依据与待确认问题。\n',
+    jd: '# 目标岗位 JD\n在此粘贴目标 JD 文本。\n',
+    snapshots: [],
+    latest_verification: null,
+    preview_files: [],
+    pdf_path: null,
+    tex_path: null,
+  },
+  docs: [],
+};
+
+export default function App() {
+  const editorRef = useRef<PaperEditorHandle | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [libraryRoot, setLibraryRoot] = useState('');
+  const [doctor, setDoctor] = useState<DoctorReport | null>(null);
+  const [templates, setTemplates] = useState<TemplateApiItem[]>([]);
+  const [logos, setLogos] = useState<LogoApiItem[]>([]);
+  const [resumes, setResumes] = useState<ResumeMeta[]>([]);
+  const [docs, setDocs] = useState<LibraryDoc[]>([]);
+  const [activeResume, setActiveResume] = useState<ResumeDetail | null>(null);
+
+  const [source, setSource] = useState('');
+  const [evidence, setEvidence] = useState('');
+  const [jd, setJd] = useState('');
+  const [docTab, setDocTab] = useState<'resume' | 'evidence' | 'jd'>('resume');
+  const [editMode, setEditMode] = useState<'wysiwyg' | 'markdown'>('wysiwyg');
+  const [selection, setSelection] = useState<SelectionState>(DEFAULT_SELECTION);
+  const [lint, setLint] = useState<LintReport | null>(null);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [verification, setVerification] = useState<VerificationReport | null>(null);
+
+  const [saving, setSaving] = useState(false);
+  const [building, setBuilding] = useState(false);
+  const [settingUp, setSettingUp] = useState(false);
+  const [dirtySinceBuild, setDirtySinceBuild] = useState(false);
+  const [toast, setToast] = useState<{ kind: 'ok' | 'danger' | 'neutral'; text: string } | null>(
+    null
+  );
+  const [buildError, setBuildError] = useState<string | null>(null);
+
+  const [showNewModal, setShowNewModal] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showLogos, setShowLogos] = useState(false);
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [diffModal, setDiffModal] = useState<DiffResult | null>(null);
+  const [docPreviewModal, setDocPreviewModal] = useState<DocPreview | null>(null);
+
+  const flash = useCallback((kind: 'ok' | 'danger' | 'neutral', text: string) => {
+    setToast({ kind, text });
+    window.setTimeout(() => {
+      setToast((cur) => (cur?.text === text ? null : cur));
+    }, 3600);
+  }, []);
+
+  const loadPreviewImagesFromDetail = useCallback(async (detail: ResumeDetail) => {
+    if (!isTauriRuntime() || detail.preview_files.length === 0) {
+      setPreviewUrls([]);
+      return;
+    }
+    const urls: string[] = [];
+    for (const file of detail.preview_files) {
+      try {
+        urls.push(await desktopApi.readAssetDataUrl(file));
+      } catch {
+        // ignore missing preview file
+      }
+    }
+    setPreviewUrls(urls);
+  }, []);
+
+  const applyActiveResume = useCallback(
+    async (detail: ResumeDetail) => {
+      setActiveResume(detail);
+      setSource(detail.source);
+      setEvidence(detail.evidence);
+      setJd(detail.jd);
+      setVerification(detail.latest_verification);
+      setDirtySinceBuild(false);
+      setBuildError(null);
+      await loadPreviewImagesFromDetail(detail);
+      if (isTauriRuntime()) {
+        try {
+          const l = await desktopApi.lintSource(
+            detail.source,
+            detail.meta.template_id,
+            detail.meta.font_size,
+            detail.meta.paper
+          );
+          setLint(l);
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [loadPreviewImagesFromDetail]
+  );
+
+  const applyBootstrap = useCallback(
+    async (payload: BootstrapPayload) => {
+      setLibraryRoot(payload.library_root);
+      setDoctor(payload.doctor);
+      setTemplates(payload.templates);
+      setLogos(payload.logos);
+      setResumes(payload.resumes);
+      setDocs(payload.docs);
+      if (payload.active_resume) {
+        await applyActiveResume(payload.active_resume);
+      } else {
+        setActiveResume(null);
+      }
+    },
+    [applyActiveResume]
+  );
+
+  useEffect(() => {
+    (async () => {
+      try {
+        if (!isTauriRuntime()) {
+          await applyBootstrap(DEMO_BOOTSTRAP);
+          return;
+        }
+        const payload = await desktopApi.bootstrap();
+        await applyBootstrap(payload);
+      } catch (err) {
+        flash('danger', `初始化失败：${err instanceof Error ? err.message : String(err)}`);
+      }
+    })();
+  }, [applyBootstrap, flash]);
+
+  const activeTemplate = useMemo(
+    () => templates.find((t) => t.id === activeResume?.meta.template_id) || templates[0],
+    [templates, activeResume?.meta.template_id]
+  );
+
+  const runCompile = useCallback(
+    async (resumeId: string) => {
+      if (!isTauriRuntime()) return;
+      setBuilding(true);
+      setBuildError(null);
+      try {
+        const res = await desktopApi.compileResume(resumeId);
+        setVerification(res.report);
+        setPreviewUrls(res.preview_data_urls);
+        setDirtySinceBuild(false);
+        setActiveResume((cur) => (cur && cur.meta.id === resumeId ? { ...cur, meta: res.meta } : cur));
+        setResumes((prev) => prev.map((r) => (r.id === resumeId ? res.meta : r)));
+        if (!res.ok) {
+          setBuildError('PDF 编译已完成，但机器校验存在未通过项，请展开校验报告排查。');
+        }
+      } catch (err) {
+        setBuildError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBuilding(false);
+      }
+    },
+    []
+  );
+
+  const persistAndCompile = useCallback(
+    async (
+      nextSource: string,
+      nextEvidence: string,
+      nextJd: string,
+      triggerCompile: boolean,
+      autoSnapshot = true
+    ) => {
+      if (!activeResume || !isTauriRuntime()) return;
+      const rid = activeResume.meta.id;
+      setSaving(true);
+      try {
+        const saved = await desktopApi.saveResume(rid, {
+          source: nextSource,
+          evidence: nextEvidence,
+          jd: nextJd,
+          auto_snapshot: autoSnapshot,
+        });
+        setLint(saved.lint);
+        setResumes((prev) => prev.map((r) => (r.id === rid ? saved.meta : r)));
+        setActiveResume((cur) => {
+          if (!cur || cur.meta.id !== rid) return cur;
+          const snapshots = saved.snapshot ? [saved.snapshot, ...cur.snapshots] : cur.snapshots;
+          return { ...cur, meta: saved.meta, snapshots };
+        });
+        if (triggerCompile && saved.lint.valid && doctor?.ready) {
+          await runCompile(rid);
+        }
+      } catch (err) {
+        flash('danger', `保存失败：${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [activeResume, doctor?.ready, flash, runCompile]
+  );
+
+  const scheduleAutoSave = useCallback(
+    (nextSource: string, nextEvidence: string, nextJd: string, compile: boolean) => {
+      if (compile) setDirtySinceBuild(true);
+      if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = window.setTimeout(() => {
+        void persistAndCompile(nextSource, nextEvidence, nextJd, compile, false);
+      }, 650);
+    },
+    [persistAndCompile]
+  );
+
+  // Keyboard shortcuts: Cmd/Ctrl+S saves + auto snapshot; Cmd/Ctrl+Enter compiles immediately
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      if (e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void persistAndCompile(source, evidence, jd, true, true);
+        flash('ok', '已保存并记录版本快照');
+      } else if (e.key === 'Enter' && activeResume) {
+        e.preventDefault();
+        void persistAndCompile(source, evidence, jd, true, false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeResume, evidence, flash, jd, persistAndCompile, source]);
+
+  const handleMetaUpdate = async (patch: {
+    template_id?: string;
+    paper?: string;
+    font_size?: number;
+    pages?: number;
+  }) => {
+    if (!activeResume) return;
+    if (!isTauriRuntime()) {
+      setActiveResume((cur) => (cur ? { ...cur, meta: { ...cur.meta, ...patch } } : cur));
+      return;
+    }
+    try {
+      const updated = await desktopApi.updateResumeMeta(activeResume.meta.id, patch);
+      setActiveResume((cur) => (cur ? { ...cur, meta: updated } : cur));
+      setResumes((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setDirtySinceBuild(true);
+      if (doctor?.ready) {
+        await runCompile(updated.id);
+      }
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRunSetup = async () => {
+    if (!isTauriRuntime()) return;
+    setSettingUp(true);
+    try {
+      const rep = await desktopApi.runSetup();
+      setDoctor(rep);
+      flash('ok', '纯 Rust 排版环境（Tectonic + 静态 Noto 字体）准备就绪！');
+      if (activeResume && rep.ready) {
+        await runCompile(activeResume.meta.id);
+      }
+    } catch (err) {
+      flash('danger', `环境准备失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSettingUp(false);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (!activeResume || !isTauriRuntime()) return;
+    const dest = await saveDialog({
+      defaultPath: `${activeResume.meta.id}.pdf`,
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (!dest) return;
+    try {
+      await desktopApi.exportPdf(activeResume.meta.id, dest);
+      flash('ok', `PDF 已导出至 ${dest}`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleExportBundle = async () => {
+    if (!activeResume || !isTauriRuntime()) return;
+    const dest = await saveDialog({
+      defaultPath: `${activeResume.meta.id}-bundle.zip`,
+      filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
+    });
+    if (!dest) return;
+    try {
+      await desktopApi.exportBundle(activeResume.meta.id, dest);
+      flash('ok', `完整归档已导出至 ${dest}`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleImportDocDialog = async () => {
+    if (!isTauriRuntime()) return;
+    const picked = await openDialog({
+      multiple: true,
+      filters: [
+        { name: '简历与文档', extensions: ['pdf', 'png', 'jpg', 'jpeg', 'svg', 'md', 'txt'] },
+      ],
+    });
+    if (!picked) return;
+    const paths = Array.isArray(picked) ? picked : [picked];
+    for (const filePath of paths) {
+      try {
+        const lower = filePath.toLowerCase();
+        const cat = lower.endsWith('.pdf') ? 'original-resume' : lower.endsWith('.svg') ? 'asset' : 'work-doc';
+        const doc = await desktopApi.importDocFile(filePath, null, cat, '', []);
+        setDocs((prev) => [doc, ...prev]);
+      } catch (err) {
+        flash('danger', `导入失败：${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    flash('ok', `已导入 ${paths.length} 份本地资料文档`);
+  };
+
+  const handleDropFiles = async (files: FileList) => {
+    if (!isTauriRuntime()) return;
+    let imported = 0;
+    for (const file of Array.from(files)) {
+      try {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        const b64 = btoa(binary);
+        const lower = file.name.toLowerCase();
+        const cat = lower.endsWith('.pdf') ? 'original-resume' : lower.endsWith('.svg') ? 'asset' : 'work-doc';
+        const doc = await desktopApi.importDocBase64(file.name, b64, null, cat, '', []);
+        setDocs((prev) => [doc, ...prev]);
+        imported++;
+      } catch (err) {
+        flash('danger', `${file.name} 导入失败：${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    if (imported > 0) flash('ok', `已拖拽导入 ${imported} 份文档`);
+  };
+
+  const handleSetAvatar = async () => {
+    if (!activeResume || !isTauriRuntime()) return;
+    const picked = await openDialog({
+      multiple: false,
+      filters: [{ name: '头像图片 / PDF', extensions: ['png', 'jpg', 'jpeg', 'pdf'] }],
+    });
+    if (!picked || Array.isArray(picked)) return;
+    try {
+      const updated = await desktopApi.setAvatar(activeResume.meta.id, picked);
+      setActiveResume((cur) => (cur ? { ...cur, meta: updated } : cur));
+      if (updated.avatar && !source.includes('![avatar:')) {
+        const lines = source.split('\n');
+        lines.splice(1, 0, `![avatar:${updated.avatar}]`);
+        const next = lines.join('\n');
+        setSource(next);
+        await persistAndCompile(next, evidence, jd, true, true);
+      } else if (doctor?.ready) {
+        await runCompile(updated.id);
+      }
+      flash('ok', '头像已更新并重新排版');
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleInstallCustomLogo = async () => {
+    if (!isTauriRuntime()) return;
+    const picked = await openDialog({
+      multiple: false,
+      filters: [{ name: 'SVG Vector Logo', extensions: ['svg'] }],
+    });
+    if (!picked || Array.isArray(picked)) return;
+    try {
+      const updatedLogos = await desktopApi.installCustomLogo(picked);
+      setLogos(updatedLogos);
+      flash('ok', '自定义 SVG 图标已校验并安装到图标库');
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleChangeLibraryDir = async () => {
+    if (!isTauriRuntime()) return;
+    const picked = await openDialog({ directory: true, multiple: false });
+    if (!picked || Array.isArray(picked)) return;
+    try {
+      const payload = await desktopApi.setLibraryDir(picked);
+      await applyBootstrap(payload);
+      flash('ok', `已切换简历库目录至 ${picked}`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleOpenLibraryDir = async () => {
+    if (!isTauriRuntime()) return;
+    try {
+      await desktopApi.openLibraryDir();
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-left">
+          <button
+            className="btn ghost icon-only"
+            title="折叠 / 展开左侧简历与资料库"
+            onClick={() => setSidebarOpen((v) => !v)}
+          >
+            <PanelLeft size={16} />
+          </button>
+          <div className="brand-badge">
+            <span className="brand-mark">TeX</span>
+            <span>LaTeX Resume Studio</span>
+          </div>
+          {activeResume && (
+            <span className="resume-title-pill" title={activeResume.meta.title}>
+              {activeResume.meta.title}
+            </span>
+          )}
+        </div>
+
+        <div className="topbar-center">
+          <button className="btn" onClick={() => setShowTemplates(true)} disabled={!activeResume}>
+            <LayoutTemplate size={14} /> {activeTemplate?.name || '模板'}
+          </button>
+          <select
+            className="select"
+            value={activeResume?.meta.paper || 'a4'}
+            disabled={!activeResume}
+            onChange={(e) => void handleMetaUpdate({ paper: e.target.value })}
+          >
+            <option value="a4">A4</option>
+            <option value="letter">US Letter</option>
+          </select>
+          <select
+            className="select"
+            value={String(activeResume?.meta.font_size || 10.5)}
+            disabled={!activeResume}
+            onChange={(e) => void handleMetaUpdate({ font_size: Number(e.target.value) })}
+          >
+            {[8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 13, 14].map((pt) => (
+              <option key={pt} value={pt}>
+                {pt} pt
+              </option>
+            ))}
+          </select>
+          <select
+            className="select"
+            value={String(activeResume?.meta.pages || 1)}
+            disabled={!activeResume}
+            onChange={(e) => void handleMetaUpdate({ pages: Number(e.target.value) })}
+          >
+            {[1, 2, 3].map((p) => (
+              <option key={p} value={p}>
+                目标 {p} 页
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="topbar-right">
+          {toast && <span className={`status-pill ${toast.kind}`}>{toast.text}</span>}
+          {!toast && saving && <span className="status-pill neutral">自动保存中...</span>}
+          {doctor && (
+            <span className={`status-pill ${doctor.ready ? 'ok' : 'warn'}`}>
+              <Sparkles size={12} /> {doctor.ready ? `Rust · ${doctor.engine}` : '需准备引擎'}
+            </span>
+          )}
+        </div>
+      </header>
+
+      {doctor && !doctor.ready && (
+        <div className="doctor-banner">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <AlertTriangle size={14} /> 检测到本地缺少：{doctor.missing.join('、')}
+            （不影响编辑，排版导出前需一键安装）
+          </span>
+          <button className="btn primary" onClick={handleRunSetup} disabled={settingUp}>
+            {settingUp ? '正在安装...' : '一键安装 Tectonic 与字体'}
+          </button>
+        </div>
+      )}
+
+      <main className={`workbench ${sidebarOpen ? '' : 'sidebar-collapsed'}`}>
+        <Sidebar
+          libraryRoot={libraryRoot}
+          resumes={resumes}
+          activeResumeId={activeResume?.meta.id || null}
+          snapshots={activeResume?.snapshots || []}
+          docs={docs}
+          onSelectResume={async (id) => {
+            if (!isTauriRuntime()) return;
+            try {
+              const detail = await desktopApi.openResume(id);
+              await applyActiveResume(detail);
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onNewResume={() => setShowNewModal(true)}
+          onDuplicateResume={async (id) => {
+            if (!isTauriRuntime()) return;
+            try {
+              const detail = await desktopApi.duplicateResume(id);
+              setResumes(await desktopApi.listResumes());
+              await applyActiveResume(detail);
+              flash('ok', `已复制简历：${detail.meta.title}`);
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onDeleteResume={async (id) => {
+            if (!isTauriRuntime()) return;
+            try {
+              const list = await desktopApi.deleteResume(id);
+              setResumes(list);
+              if (activeResume?.meta.id === id && list[0]) {
+                await applyActiveResume(await desktopApi.openResume(list[0].id));
+              }
+              flash('neutral', '已删除简历');
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onCreateSnapshot={async (label) => {
+            if (!activeResume || !isTauriRuntime()) return;
+            try {
+              await desktopApi.saveResume(activeResume.meta.id, {
+                source,
+                evidence,
+                jd,
+                auto_snapshot: false,
+              });
+              const snap = await desktopApi.createSnapshot(activeResume.meta.id, label);
+              setActiveResume((cur) => (cur ? { ...cur, snapshots: [snap, ...cur.snapshots] } : cur));
+              setResumes(await desktopApi.listResumes());
+              flash('ok', `已保存快照：${snap.label}`);
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onDiffSnapshot={async (snapshotId) => {
+            if (!activeResume || !isTauriRuntime()) return;
+            try {
+              const diff = await desktopApi.diffVersions(activeResume.meta.id, snapshotId, 'current');
+              setDiffModal(diff);
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onRestoreSnapshot={async (snapshotId) => {
+            if (!activeResume || !isTauriRuntime()) return;
+            try {
+              const restored = await desktopApi.restoreSnapshot(activeResume.meta.id, snapshotId);
+              setResumes(await desktopApi.listResumes());
+              await applyActiveResume(restored);
+              setDiffModal(null);
+              flash('ok', '已恢复所选快照（自动保留了恢复前备份）');
+              if (doctor?.ready) await runCompile(restored.meta.id);
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onImportDocDialog={handleImportDocDialog}
+          onDropFiles={handleDropFiles}
+          onOpenDoc={async (docId) => {
+            if (!isTauriRuntime()) return;
+            try {
+              const prev = await desktopApi.getDocPreview(docId);
+              setDocPreviewModal(prev);
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onDeleteDoc={async (docId) => {
+            if (!isTauriRuntime()) return;
+            try {
+              setDocs(await desktopApi.deleteDoc(docId));
+              flash('neutral', '已删除文档');
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onChangeLibraryDir={handleChangeLibraryDir}
+          onOpenLibraryDir={handleOpenLibraryDir}
+        />
+
+        <section className="editor-pane">
+          <div className="pane-header">
+            <div className="doc-tabs">
+              <button
+                className={`doc-tab ${docTab === 'resume' ? 'active' : ''}`}
+                onClick={() => setDocTab('resume')}
+              >
+                简历正文 (resume.md)
+              </button>
+              <button
+                className={`doc-tab ${docTab === 'evidence' ? 'active' : ''}`}
+                onClick={() => setDocTab('evidence')}
+              >
+                STAR 证据台账
+              </button>
+              <button
+                className={`doc-tab ${docTab === 'jd' ? 'active' : ''}`}
+                onClick={() => setDocTab('jd')}
+              >
+                目标岗位 JD
+              </button>
+            </div>
+
+            {docTab === 'resume' && (
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button
+                  className={`btn ${editMode === 'wysiwyg' ? 'active' : ''}`}
+                  style={{ height: 26 }}
+                  onClick={() => setEditMode('wysiwyg')}
+                >
+                  <Eye size={12} /> 所见即所得
+                </button>
+                <button
+                  className={`btn ${editMode === 'markdown' ? 'active' : ''}`}
+                  style={{ height: 26 }}
+                  onClick={() => setEditMode('markdown')}
+                >
+                  <Code2 size={12} /> Markdown 源码
+                </button>
+              </div>
+            )}
+          </div>
+
+          {docTab === 'resume' && editMode === 'wysiwyg' && (
+            <div className="format-toolbar">
+              <button
+                className="btn ghost icon-only"
+                title="撤销"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => editorRef.current?.undo()}
+              >
+                <Undo2 size={14} />
+              </button>
+              <button
+                className="btn ghost icon-only"
+                title="重做"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => editorRef.current?.redo()}
+              >
+                <Redo2 size={14} />
+              </button>
+              <span className="toolbar-sep" />
+              <button
+                className={`btn ghost icon-only ${selection.bold ? 'active' : ''}`}
+                title="加粗"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => editorRef.current?.toggleBold()}
+              >
+                <Bold size={14} />
+              </button>
+              <button
+                className={`btn ghost icon-only ${selection.isLink ? 'active' : ''}`}
+                title="设置链接"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setShowLinkModal(true)}
+              >
+                <Link2 size={14} />
+              </button>
+              <select
+                className="select"
+                style={{ height: 26 }}
+                value={selection.fontSize ? String(selection.fontSize) : ''}
+                onChange={(e) =>
+                  editorRef.current?.setFontSize(e.target.value ? Number(e.target.value) : null)
+                }
+              >
+                <option value="">默认字号</option>
+                {[8.5, 9, 10, 10.5, 11, 12, 14, 16, 18, 22, 26].map((pt) => (
+                  <option key={pt} value={pt}>
+                    选区 {pt}pt
+                  </option>
+                ))}
+              </select>
+              <span className="toolbar-sep" />
+              <button className="btn" style={{ height: 26 }} onClick={() => setShowLogos(true)}>
+                <ImageIcon size={13} /> 插入图标
+              </button>
+              {selection.isLogo && (
+                <label style={{ fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  图标大小
+                  <input
+                    className="input"
+                    type="number"
+                    min={8}
+                    max={48}
+                    step={0.5}
+                    style={{ width: 62, height: 26 }}
+                    value={selection.logoSize ?? 14}
+                    onChange={(e) => editorRef.current?.setLogoSize(Number(e.target.value) || 14)}
+                  />
+                  pt
+                </label>
+              )}
+              <button className="btn" style={{ height: 26 }} onClick={handleSetAvatar}>
+                <UserCircle2 size={13} /> 头像
+              </button>
+              <select
+                className="select"
+                style={{ height: 26 }}
+                value=""
+                onChange={(e) => {
+                  const val = e.target.value as 'section' | 'entry' | 'paragraph' | 'bullet' | '';
+                  if (val) editorRef.current?.insertBlock(val);
+                }}
+              >
+                <option value="">+ 插入块</option>
+                <option value="section">章节标题 (##)</option>
+                <option value="entry">经历三栏 (###)</option>
+                <option value="bullet">要点条目 (-)</option>
+                <option value="paragraph">普通段落</option>
+              </select>
+            </div>
+          )}
+
+          <div className="editor-scroll">
+            {docTab === 'resume' && editMode === 'wysiwyg' && (
+              <TiptapPaperEditor
+                ref={editorRef}
+                source={source}
+                logos={logos}
+                template={activeTemplate}
+                onChange={(md) => {
+                  setSource(md);
+                  scheduleAutoSave(md, evidence, jd, true);
+                }}
+                onSelection={setSelection}
+                onError={(msg) => {
+                  flash('danger', `${msg}（已切换至源码模式排查）`);
+                  setEditMode('markdown');
+                }}
+              />
+            )}
+
+            {docTab === 'resume' && editMode === 'markdown' && (
+              <textarea
+                className="source-textarea"
+                value={source}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setSource(v);
+                  scheduleAutoSave(v, evidence, jd, true);
+                }}
+              />
+            )}
+
+            {docTab === 'evidence' && (
+              <textarea
+                className="source-textarea"
+                value={evidence}
+                placeholder="在此记录 STAR / Google XYZ 真实依据、统计口径和待核对问题..."
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setEvidence(v);
+                  scheduleAutoSave(source, v, jd, false);
+                }}
+              />
+            )}
+
+            {docTab === 'jd' && (
+              <textarea
+                className="source-textarea"
+                value={jd}
+                placeholder="粘贴目标岗位 JD，便于逐项核对技能关键词和经历相关性..."
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setJd(v);
+                  scheduleAutoSave(source, evidence, v, false);
+                }}
+              />
+            )}
+          </div>
+
+          <div className="lint-bar">
+            <span>
+              {lint ? (
+                <>
+                  {lint.stats.sections} 章节 · {lint.stats.entries} 经历 · {lint.stats.bullets} 要点 ·{' '}
+                  {lint.stats.characters} 字符
+                </>
+              ) : (
+                `${source.length} 字符`
+              )}
+            </span>
+            <span>
+              {lint && !lint.valid ? (
+                <span style={{ color: 'var(--danger)' }}>
+                  语法错误：{lint.errors[0]?.message}
+                </span>
+              ) : lint && lint.warnings.length > 0 ? (
+                <span style={{ color: 'var(--warn)' }}>
+                  Lint 建议 ({lint.warnings.length})：{lint.warnings[0]?.message}
+                </span>
+              ) : (
+                <span style={{ color: 'var(--ok)' }}>Lint 静态检查通过 · ⌘S 保存快照 · ⌘↵ 立即编译</span>
+              )}
+            </span>
+          </div>
+        </section>
+
+        <PreviewPane
+          doctor={doctor}
+          previewUrls={previewUrls}
+          verification={verification}
+          building={building}
+          buildError={buildError}
+          dirtySinceBuild={dirtySinceBuild}
+          onBuild={() => activeResume && void persistAndCompile(source, evidence, jd, true, false)}
+          onRunSetup={handleRunSetup}
+          settingUp={settingUp}
+          onExportPdf={handleExportPdf}
+          onExportBundle={handleExportBundle}
+        />
+      </main>
+
+      {showNewModal && (
+        <NewResumeModal
+          templates={templates}
+          onClose={() => setShowNewModal(false)}
+          onCreate={async (req) => {
+            setShowNewModal(false);
+            if (!isTauriRuntime()) return;
+            try {
+              const detail = await desktopApi.createResume(req);
+              setResumes(await desktopApi.listResumes());
+              await applyActiveResume(detail);
+              flash('ok', `已创建简历：${detail.meta.title}`);
+              if (doctor?.ready) await runCompile(detail.meta.id);
+            } catch (err) {
+              flash('danger', err instanceof Error ? err.message : String(err));
+            }
+          }}
+        />
+      )}
+
+      {showTemplates && activeResume && (
+        <TemplateDrawerModal
+          templates={templates}
+          selectedId={activeResume.meta.template_id}
+          onSelect={(id) => void handleMetaUpdate({ template_id: id })}
+          onClose={() => setShowTemplates(false)}
+        />
+      )}
+
+      {showLogos && (
+        <LogoPickerModal
+          logos={logos}
+          onInsert={(id, sz) => editorRef.current?.insertLogo(id, sz)}
+          onInstallCustom={handleInstallCustomLogo}
+          onClose={() => setShowLogos(false)}
+        />
+      )}
+
+      {showLinkModal && (
+        <LinkModal
+          initialHref={selection.linkHref}
+          onApply={(href) => editorRef.current?.setLink(href)}
+          onClose={() => setShowLinkModal(false)}
+        />
+      )}
+
+      {diffModal && activeResume && (
+        <DiffModal
+          diff={diffModal}
+          onRestore={async () => {
+            if (!isTauriRuntime()) return;
+            const restored = await desktopApi.restoreSnapshot(
+              activeResume.meta.id,
+              diffModal.from_ref
+            );
+            setResumes(await desktopApi.listResumes());
+            await applyActiveResume(restored);
+            setDiffModal(null);
+            flash('ok', '已恢复所选历史快照');
+            if (doctor?.ready) await runCompile(restored.meta.id);
+          }}
+          onClose={() => setDiffModal(null)}
+        />
+      )}
+
+      {docPreviewModal && (
+        <DocViewerModal
+          preview={docPreviewModal}
+          onCopyToJd={(text) => {
+            setJd(text);
+            setDocTab('jd');
+            scheduleAutoSave(source, evidence, text, false);
+            flash('ok', '已将文档内容填入当前简历 JD');
+          }}
+          onAppendEvidence={(text) => {
+            const next = `${evidence.trimEnd()}\n\n## 导入资料：${docPreviewModal.doc.title}\n\n${text}\n`;
+            setEvidence(next);
+            setDocTab('evidence');
+            scheduleAutoSave(source, next, jd, false);
+            flash('ok', '已追加至 STAR 证据台账');
+          }}
+          onClose={() => setDocPreviewModal(null)}
+        />
+      )}
+    </div>
+  );
+}
