@@ -923,7 +923,13 @@ pub fn create_snapshot(
     let hash = sha256_hex(source.as_bytes());
     let stamp = now_millis_stamp();
     let short_hash = &hash[..8];
-    let snap_id = format!("s{stamp}-{short_hash}");
+    let base_snap_id = format!("s{stamp}-{short_hash}");
+    let mut snap_id = base_snap_id.clone();
+    let mut suffix = 1u32;
+    while snaps_dir.join(format!("{snap_id}.json")).exists() {
+        snap_id = format!("{base_snap_id}-{suffix}");
+        suffix += 1;
+    }
     let clean_label = {
         let t = label.trim();
         if t.is_empty() {
