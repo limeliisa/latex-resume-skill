@@ -56,6 +56,7 @@ import {
   TemplateDrawerModal,
 } from './components/Modals';
 import { classifyShortcut, formatSnapshotLabel } from './lib/shortcuts';
+import { toggleResumeLink } from './lib/docsHub';
 
 const DEFAULT_SELECTION: SelectionState = {
   bold: false,
@@ -683,6 +684,49 @@ export default function App() {
     if (imported > 0) flash('ok', `已拖拽导入 ${imported} 份文档`);
   };
 
+  const handleToggleLinkDoc = async (docId: string) => {
+    if (!activeResume) return;
+    const target = docs.find((d) => d.id === docId);
+    if (!target) return;
+    const nextLinked = toggleResumeLink(target.linked_resume_ids, activeResume.meta.id);
+    const linkedNow = nextLinked.includes(activeResume.meta.id);
+    if (!isTauriRuntime()) {
+      const updated = { ...target, linked_resume_ids: nextLinked };
+      setDocs((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+      setDocPreviewModal((cur) => (cur && cur.doc.id === docId ? { ...cur, doc: updated } : cur));
+      flash('ok', linkedNow ? '已关联到当前简历' : '已取消与当前简历的关联');
+      return;
+    }
+    try {
+      const updated = await desktopApi.updateDocMeta(docId, { linked_resume_ids: nextLinked });
+      setDocs((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+      setDocPreviewModal((cur) => (cur && cur.doc.id === docId ? { ...cur, doc: updated } : cur));
+      flash('ok', linkedNow ? `已关联「${updated.title}」到当前简历` : `已取消关联「${updated.title}」`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleSaveDocMeta = async (docId: string, patch: { notes: string; tags: string[] }) => {
+    const target = docs.find((d) => d.id === docId);
+    if (!target) return;
+    if (!isTauriRuntime()) {
+      const updated = { ...target, notes: patch.notes, tags: patch.tags };
+      setDocs((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+      setDocPreviewModal((cur) => (cur && cur.doc.id === docId ? { ...cur, doc: updated } : cur));
+      flash('ok', '已更新资料备注与标签');
+      return;
+    }
+    try {
+      const updated = await desktopApi.updateDocMeta(docId, patch);
+      setDocs((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+      setDocPreviewModal((cur) => (cur && cur.doc.id === docId ? { ...cur, doc: updated } : cur));
+      flash('ok', `已更新「${updated.title}」的备注与标签`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleSetAvatar = async () => {
     if (!activeResume || !isTauriRuntime()) return;
     const picked = await openDialog({
@@ -955,6 +999,7 @@ export default function App() {
               flash('danger', err instanceof Error ? err.message : String(err));
             }
           }}
+          onToggleLinkDoc={(docId) => void handleToggleLinkDoc(docId)}
           onDeleteDoc={async (docId) => {
             if (!isTauriRuntime()) return;
             try {
@@ -1425,18 +1470,28 @@ export default function App() {
       {docPreviewModal && (
         <DocViewerModal
           preview={docPreviewModal}
+          activeResumeTitle={activeResume?.meta.title || null}
+          isLinkedToActive={
+            !!activeResume && docPreviewModal.doc.linked_resume_ids.includes(activeResume.meta.id)
+          }
+          onToggleLinkActive={
+            activeResume ? () => void handleToggleLinkDoc(docPreviewModal.doc.id) : undefined
+          }
+          onSaveDocMeta={(patch) => handleSaveDocMeta(docPreviewModal.doc.id, patch)}
           onCopyToJd={(text) => {
             setJd(text);
             setDocTab('jd');
             scheduleAutoSave(source, evidence, text, false);
             flash('ok', '已将文档内容填入当前简历 JD');
           }}
-          onAppendEvidence={(text) => {
-            const next = `${evidence.trimEnd()}\n\n## 导入资料：${docPreviewModal.doc.title}\n\n${text}\n`;
+          onAppendEvidence={(citationBlock) => {
+            const trimmed = citationBlock.trim();
+            if (!trimmed) return;
+            const next = `${evidence.trimEnd()}\n\n${trimmed}\n`;
             setEvidence(next);
             setDocTab('evidence');
             scheduleAutoSave(source, next, jd, false);
-            flash('ok', '已追加至 STAR 证据台账');
+            flash('ok', '已引用至 STAR 证据台账');
           }}
           onClose={() => setDocPreviewModal(null)}
         />

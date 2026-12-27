@@ -6,10 +6,12 @@ import {
   FileUp,
   FolderOpen,
   History,
+  Link2,
   Plus,
   RotateCcw,
   Search,
   ShieldCheck,
+  Unlink,
   X,
 } from 'lucide-react';
 import {
@@ -24,6 +26,7 @@ import {
   type TemplateApiItem,
 } from '../lib/tauri';
 import { filterResumesByQuery, parseTagInput } from '../lib/shortcuts';
+import { extractDocSegments, formatCitationMarkdown } from '../lib/docsHub';
 
 export function NewResumeModal({
   templates,
@@ -582,15 +585,70 @@ export function TailorResumeModal({
 
 export function DocViewerModal({
   preview,
+  activeResumeTitle,
+  isLinkedToActive,
+  onToggleLinkActive,
+  onSaveDocMeta,
   onCopyToJd,
   onAppendEvidence,
   onClose,
 }: {
   preview: DocPreview;
+  activeResumeTitle?: string | null;
+  isLinkedToActive?: boolean;
+  onToggleLinkActive?: () => void;
+  onSaveDocMeta?: (patch: { notes: string; tags: string[] }) => Promise<void>;
   onCopyToJd: (text: string) => void;
   onAppendEvidence: (text: string) => void;
   onClose: () => void;
 }) {
+  const segments = useMemo(
+    () => (preview.text_content ? extractDocSegments(preview.text_content) : []),
+    [preview.text_content]
+  );
+  const [selectedIdx, setSelectedIdx] = useState<number[]>([]);
+  const [customSnippet, setCustomSnippet] = useState('');
+  const [notesDraft, setNotesDraft] = useState(preview.doc.notes || '');
+  const [tagsDraft, setTagsDraft] = useState(preview.doc.tags.join(', '));
+  const [savingMeta, setSavingMeta] = useState(false);
+
+  useEffect(() => {
+    setSelectedIdx([]);
+    setCustomSnippet('');
+    setNotesDraft(preview.doc.notes || '');
+    setTagsDraft(preview.doc.tags.join(', '));
+  }, [preview.doc.id, preview.doc.notes, preview.doc.tags]);
+
+  const metaDirty =
+    notesDraft.trim() !== (preview.doc.notes || '').trim() ||
+    parseTagInput(tagsDraft).join(',') !== preview.doc.tags.join(',');
+
+  const toggleSegment = (idx: number) => {
+    setSelectedIdx((prev) =>
+      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx].sort((a, b) => a - b)
+    );
+  };
+
+  const composedSnippet = useMemo(() => {
+    const picked = selectedIdx.map((i) => segments[i]).filter(Boolean);
+    const parts = [...picked];
+    if (customSnippet.trim()) parts.push(customSnippet.trim());
+    return parts.join('\n');
+  }, [selectedIdx, segments, customSnippet]);
+
+  const handleSaveMeta = async () => {
+    if (!onSaveDocMeta || savingMeta) return;
+    setSavingMeta(true);
+    try {
+      await onSaveDocMeta({
+        notes: notesDraft.trim(),
+        tags: parseTagInput(tagsDraft),
+      });
+    } finally {
+      setSavingMeta(false);
+    }
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
@@ -598,31 +656,140 @@ export function DocViewerModal({
           <h3>
             {preview.doc.title}（{preview.doc.kind.toUpperCase()}）
           </h3>
-          <button className="btn ghost icon-only" onClick={onClose}>
-            <X size={15} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {activeResumeTitle && onToggleLinkActive && (
+              <button
+                className={`btn ${isLinkedToActive ? 'active' : ''}`}
+                style={{ height: 26, fontSize: 11.5 }}
+                onClick={onToggleLinkActive}
+              >
+                {isLinkedToActive ? <Unlink size={12} /> : <Link2 size={12} />}
+                {isLinkedToActive ? `已关联「${activeResumeTitle}」` : `关联到「${activeResumeTitle}」`}
+              </button>
+            )}
+            <button className="btn ghost icon-only" onClick={onClose}>
+              <X size={15} />
+            </button>
+          </div>
         </div>
         <div className="modal-body">
           <div className="card-item-sub">
             原文件名：{preview.doc.original_name} · SHA-256：{preview.doc.sha256.slice(0, 16)}…
             {preview.page_count ? ` · 共 ${preview.page_count} 页` : ''}
+            {preview.doc.linked_resume_ids.length > 0
+              ? ` · 已关联 ${preview.doc.linked_resume_ids.length} 份简历`
+              : ''}
           </div>
-          {preview.text_content !== null && (
-            <pre
+          {onSaveDocMeta && (
+            <div
               style={{
-                margin: 0,
-                padding: 14,
-                background: 'var(--surface-subtle)',
-                border: '1px solid var(--border)',
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                padding: '8px 10px',
                 borderRadius: 6,
-                whiteSpace: 'pre-wrap',
-                fontSize: 12.5,
-                maxHeight: '55vh',
-                overflow: 'auto',
+                border: '1px solid var(--border)',
+                background: 'var(--surface-subtle)',
               }}
             >
-              {preview.text_content}
-            </pre>
+              <input
+                className="input"
+                style={{ flex: '1 1 200px', height: 28, fontSize: 12 }}
+                placeholder="备注说明（支持侧栏全文搜索）"
+                value={notesDraft}
+                onChange={(e) => setNotesDraft(e.target.value)}
+              />
+              <input
+                className="input"
+                style={{ flex: '1 1 160px', height: 28, fontSize: 12 }}
+                placeholder="标签，如：绩效, Rust, 论文"
+                value={tagsDraft}
+                onChange={(e) => setTagsDraft(e.target.value)}
+              />
+              <button
+                className="btn"
+                style={{ height: 28, fontSize: 12 }}
+                disabled={!metaDirty || savingMeta}
+                onClick={() => void handleSaveMeta()}
+              >
+                {savingMeta ? '保存中...' : '保存备注/标签'}
+              </button>
+            </div>
+          )}
+          {preview.text_content !== null && (
+            <>
+              <pre
+                style={{
+                  margin: 0,
+                  padding: 14,
+                  background: 'var(--surface-subtle)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 6,
+                  whiteSpace: 'pre-wrap',
+                  fontSize: 12.5,
+                  maxHeight: '32vh',
+                  overflow: 'auto',
+                }}
+              >
+                {preview.text_content}
+              </pre>
+              {segments.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="card-item-sub" style={{ fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                    分段精选引用（勾选要点后一键追加至 evidence.md，避免整篇倾倒）：
+                  </div>
+                  <div
+                    style={{
+                      maxHeight: '22vh',
+                      overflow: 'auto',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                      padding: 8,
+                      border: '1px solid var(--border)',
+                      borderRadius: 6,
+                      background: 'var(--surface)',
+                    }}
+                  >
+                    {segments.map((seg, idx) => {
+                      const checked = selectedIdx.includes(idx);
+                      return (
+                        <label
+                          key={idx}
+                          style={{
+                            display: 'flex',
+                            gap: 8,
+                            alignItems: 'flex-start',
+                            fontSize: 12,
+                            cursor: 'pointer',
+                            padding: '3px 4px',
+                            borderRadius: 4,
+                            background: checked ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSegment(idx)}
+                            style={{ marginTop: 2 }}
+                          />
+                          <span style={{ lineHeight: 1.45 }}>{seg}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <textarea
+                    className="input"
+                    rows={2}
+                    style={{ resize: 'vertical', fontFamily: 'inherit', fontSize: 12 }}
+                    placeholder="可选：补充摘录备注或手写提炼句..."
+                    value={customSnippet}
+                    onChange={(e) => setCustomSnippet(e.target.value)}
+                  />
+                </div>
+              )}
+            </>
           )}
           {preview.preview_images.map((url, idx) => (
             <div
@@ -653,15 +820,26 @@ export function DocViewerModal({
               <button
                 className="btn"
                 onClick={() => {
-                  onAppendEvidence(preview.text_content || '');
+                  onAppendEvidence(formatCitationMarkdown(preview.doc.title, preview.text_content || ''));
                   onClose();
                 }}
               >
-                追加到证据台账
+                全文追加证据台账
               </button>
+              {composedSnippet && (
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    onAppendEvidence(formatCitationMarkdown(preview.doc.title, composedSnippet));
+                    onClose();
+                  }}
+                >
+                  引用所选摘录 ({selectedIdx.length + (customSnippet.trim() ? 1 : 0)})
+                </button>
+              )}
             </>
           )}
-          <button className="btn primary" onClick={onClose}>
+          <button className={composedSnippet ? 'btn' : 'btn primary'} onClick={onClose}>
             关闭
           </button>
         </div>

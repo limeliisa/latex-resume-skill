@@ -9,14 +9,17 @@ import {
   FolderOpen,
   GitCompare,
   History,
+  Link2,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
   Trash2,
+  Unlink,
   Upload,
 } from 'lucide-react';
 import type { LibraryDoc, ResumeMeta, SnapshotMeta } from '../lib/tauri';
+import { countLinkedDocs, filterDocs } from '../lib/docsHub';
 
 interface SidebarProps {
   libraryRoot: string;
@@ -37,6 +40,7 @@ interface SidebarProps {
   onImportDocDialog: () => void;
   onDropFiles: (files: FileList) => void;
   onOpenDoc: (docId: string) => void;
+  onToggleLinkDoc: (docId: string) => void;
   onDeleteDoc: (docId: string) => void;
   onChangeLibraryDir: () => void;
   onOpenLibraryDir: () => void;
@@ -87,6 +91,7 @@ export function Sidebar({
   onImportDocDialog,
   onDropFiles,
   onOpenDoc,
+  onToggleLinkDoc,
   onDeleteDoc,
   onChangeLibraryDir,
   onOpenLibraryDir,
@@ -95,6 +100,8 @@ export function Sidebar({
   const [query, setQuery] = useState('');
   const [snapLabel, setSnapLabel] = useState('');
   const [docCategory, setDocCategory] = useState('all');
+  const [docQuery, setDocQuery] = useState('');
+  const [onlyLinkedDocs, setOnlyLinkedDocs] = useState(false);
   const [dragging, setDragging] = useState(false);
 
   const filteredResumes = useMemo(() => {
@@ -107,9 +114,21 @@ export function Sidebar({
     );
   }, [resumes, query]);
 
-  const filteredDocs = useMemo(() => {
-    return docs.filter((d) => docCategory === 'all' || d.category === docCategory);
-  }, [docs, docCategory]);
+  const activeLinkedDocCount = useMemo(
+    () => countLinkedDocs(docs, activeResumeId),
+    [docs, activeResumeId]
+  );
+
+  const filteredDocs = useMemo(
+    () =>
+      filterDocs(docs, {
+        category: docCategory,
+        query: docQuery,
+        onlyLinkedToResumeId: onlyLinkedDocs ? activeResumeId : null,
+        activeResumeId,
+      }),
+    [docs, docCategory, docQuery, onlyLinkedDocs, activeResumeId]
+  );
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -224,6 +243,27 @@ export function Sidebar({
                   <span className="mini-tag">{r.template_id}</span>
                   <span className="mini-tag">{r.paper.toUpperCase()}</span>
                   <span className="mini-tag">{r.snapshot_count} 版本</span>
+                  {countLinkedDocs(docs, r.id) > 0 && (
+                    <button
+                      type="button"
+                      className="mini-tag"
+                      style={{
+                        border: 'none',
+                        cursor: 'pointer',
+                        background: 'rgba(37, 99, 235, 0.12)',
+                        color: 'var(--accent)',
+                      }}
+                      title="点击切换到资料页并筛选此简历关联的参考文档"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectResume(r.id);
+                        setTab('docs');
+                        setOnlyLinkedDocs(true);
+                      }}
+                    >
+                      {countLinkedDocs(docs, r.id)} 资料
+                    </button>
+                  )}
                   {r.last_build_passed === true && (
                     <span className="mini-tag" style={{ background: '#dcfce7', color: '#166534' }}>
                       PDF 已验
@@ -328,52 +368,104 @@ export function Sidebar({
             </button>
           </div>
 
-          <select
-            className="select"
-            value={docCategory}
-            onChange={(e) => setDocCategory(e.target.value)}
-          >
-            {Object.entries(DOC_CATEGORY_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <div style={{ position: 'relative' }}>
+            <Search
+              size={13}
+              style={{ position: 'absolute', left: 8, top: 8, color: 'var(--ink-muted)' }}
+            />
+            <input
+              className="input"
+              style={{ width: '100%', paddingLeft: 26 }}
+              placeholder="筛选资料标题 / 备注 / 标签 / 文件名"
+              value={docQuery}
+              onChange={(e) => setDocQuery(e.target.value)}
+            />
+          </div>
 
-          {filteredDocs.map((d) => (
-            <div key={d.id} className="card-item" onClick={() => onOpenDoc(d.id)}>
-              <div className="card-item-head">
-                <div className="card-item-title" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  {d.kind === 'image' || d.kind === 'svg' ? (
-                    <FileImage size={13} />
-                  ) : (
-                    <FileText size={13} />
-                  )}
-                  <span>{d.title}</span>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <select
+              className="select"
+              style={{ flex: 1 }}
+              value={docCategory}
+              onChange={(e) => setDocCategory(e.target.value)}
+            >
+              {Object.entries(DOC_CATEGORY_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <button
+              className={`btn ${onlyLinkedDocs ? 'active' : ''}`}
+              style={{ height: 28, padding: '0 8px', fontSize: 11.5, whiteSpace: 'nowrap' }}
+              disabled={!activeResumeId}
+              title="仅显示已关联到当前打开简历的资料"
+              onClick={() => setOnlyLinkedDocs((v) => !v)}
+            >
+              <Link2 size={12} /> 已关联 ({activeLinkedDocCount})
+            </button>
+          </div>
+
+          {filteredDocs.map((d) => {
+            const linkedToActive = !!activeResumeId && d.linked_resume_ids.includes(activeResumeId);
+            return (
+              <div key={d.id} className="card-item" onClick={() => onOpenDoc(d.id)}>
+                <div className="card-item-head">
+                  <div className="card-item-title" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    {d.kind === 'image' || d.kind === 'svg' ? (
+                      <FileImage size={13} />
+                    ) : (
+                      <FileText size={13} />
+                    )}
+                    <span>{d.title}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 2 }} onClick={(e) => e.stopPropagation()}>
+                    {activeResumeId && (
+                      <button
+                        className={`btn ghost icon-only ${linkedToActive ? 'active' : ''}`}
+                        style={{ width: 24, height: 24 }}
+                        title={linkedToActive ? '取消关联到当前简历' : '关联到当前简历'}
+                        onClick={() => onToggleLinkDoc(d.id)}
+                      >
+                        {linkedToActive ? <Unlink size={12} /> : <Link2 size={12} />}
+                      </button>
+                    )}
+                    <button
+                      className="btn ghost icon-only danger"
+                      style={{ width: 24, height: 24 }}
+                      title="删除文档"
+                      onClick={() => onDeleteDoc(d.id)}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 </div>
-                <button
-                  className="btn ghost icon-only danger"
-                  style={{ width: 24, height: 24 }}
-                  title="删除文档"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteDoc(d.id);
-                  }}
-                >
-                  <Trash2 size={12} />
-                </button>
+                <div className="tag-row">
+                  <span className="mini-tag">{DOC_CATEGORY_LABELS[d.category] || d.category}</span>
+                  <span className="mini-tag">{d.kind.toUpperCase()}</span>
+                  <span className="mini-tag">{formatBytes(d.bytes)}</span>
+                  {linkedToActive ? (
+                    <span className="mini-tag" style={{ background: 'rgba(37, 99, 235, 0.14)', color: 'var(--accent)' }}>
+                      已关联当前
+                    </span>
+                  ) : d.linked_resume_ids.length > 0 ? (
+                    <span className="mini-tag">关联 {d.linked_resume_ids.length} 份简历</span>
+                  ) : null}
+                  {d.tags.slice(0, 2).map((t) => (
+                    <span key={t} className="mini-tag">
+                      #{t}
+                    </span>
+                  ))}
+                </div>
+                {d.notes && <div className="card-item-sub">{d.notes}</div>}
               </div>
-              <div className="tag-row">
-                <span className="mini-tag">{DOC_CATEGORY_LABELS[d.category] || d.category}</span>
-                <span className="mini-tag">{d.kind.toUpperCase()}</span>
-                <span className="mini-tag">{formatBytes(d.bytes)}</span>
-              </div>
-              {d.notes && <div className="card-item-sub">{d.notes}</div>}
-            </div>
-          ))}
+            );
+          })}
           {filteredDocs.length === 0 && (
             <div className="card-item-sub" style={{ textAlign: 'center', padding: 14 }}>
-              暂无已导入文档，可导入旧简历 PDF、绩效复盘或目标 JD。
+              {docs.length === 0
+                ? '暂无已导入文档，可导入旧简历 PDF、绩效复盘或目标 JD。'
+                : '当前筛选条件下没有匹配资料，可清空关键词或取消“已关联”筛选。'}
             </div>
           )}
         </div>
