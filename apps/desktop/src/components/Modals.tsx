@@ -129,10 +129,7 @@ export function NewResumeModal({
                 title: title.trim(),
                 target_role: role.trim(),
                 company: company.trim(),
-                tags: tagsRaw
-                  .split(/[,，]/)
-                  .map((s) => s.trim())
-                  .filter(Boolean),
+                tags: parseTagInput(tagsRaw),
                 lang,
                 template_id: templateId,
                 paper,

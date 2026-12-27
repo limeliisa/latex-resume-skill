@@ -762,6 +762,9 @@ export default function App() {
           onNewResume={() => setShowNewModal(true)}
           onDuplicateResume={async (id) => {
             if (!isTauriRuntime()) return;
+            if (activeResume?.meta.id === id) {
+              await flushPendingSave();
+            }
             try {
               const detail = await desktopApi.duplicateResume(id);
               setResumes(await desktopApi.listResumes());
@@ -773,6 +776,13 @@ export default function App() {
           }}
           onDeleteResume={async (id) => {
             if (!isTauriRuntime()) return;
+            if (activeResume?.meta.id === id || pendingDraftRef.current?.resumeId === id) {
+              if (debounceTimerRef.current) {
+                window.clearTimeout(debounceTimerRef.current);
+                debounceTimerRef.current = null;
+              }
+              pendingDraftRef.current = null;
+            }
             try {
               const list = await desktopApi.deleteResume(id);
               setResumes(list);
