@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
+use latex_resume_core::ats::{AtsMatchReport, analyze_ats_match};
 use latex_resume_core::build::EngineChoice;
 use latex_resume_core::library::{
     CreateResumeRequest, DiffResult, DocPreview, LibraryDoc, ResumeDetail, ResumeMeta,
@@ -637,6 +638,11 @@ fn open_library_directory(
 }
 
 #[tauri::command]
+fn analyze_resume_ats(source: String, jd: String, top_k: Option<usize>) -> AtsMatchReport {
+    analyze_ats_match(&source, &jd, top_k)
+}
+
+#[tauri::command]
 fn get_template_thumbnail(
     state: State<'_, AppState>,
     filename: String,
@@ -680,6 +686,7 @@ pub fn run() {
             diff_library_versions,
             restore_resume_snapshot,
             lint_resume_source,
+            analyze_resume_ats,
             compile_library_resume,
             set_library_resume_avatar,
             export_resume_pdf,

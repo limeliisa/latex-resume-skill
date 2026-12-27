@@ -6,15 +6,17 @@ import {
   FileArchive,
   Play,
   ShieldCheck,
+  Target,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import type { DoctorReport, VerificationReport } from '../lib/tauri';
+import type { AtsMatchReport, DoctorReport, VerificationReport } from '../lib/tauri';
 
 interface PreviewPaneProps {
   doctor: DoctorReport | null;
   previewUrls: string[];
   verification: VerificationReport | null;
+  atsReport: AtsMatchReport | null;
   building: boolean;
   buildError: string | null;
   dirtySinceBuild: boolean;
@@ -23,12 +25,15 @@ interface PreviewPaneProps {
   settingUp: boolean;
   onExportPdf: () => void;
   onExportBundle: () => void;
+  onEditJd: () => void;
+  onCopyKeyword: (term: string) => void;
 }
 
 export function PreviewPane({
   doctor,
   previewUrls,
   verification,
+  atsReport,
   building,
   buildError,
   dirtySinceBuild,
@@ -37,20 +42,51 @@ export function PreviewPane({
   settingUp,
   onExportPdf,
   onExportBundle,
+  onEditJd,
+  onCopyKeyword,
 }: PreviewPaneProps) {
+  const [rightTab, setRightTab] = useState<'preview' | 'ats'>('preview');
   const [zoom, setZoom] = useState<'fit' | number>('fit');
   const [showReport, setShowReport] = useState(false);
 
   const canExport = !!verification?.passed && !dirtySinceBuild && !building && previewUrls.length > 0;
   const imgWidth = zoom === 'fit' ? '100%' : `${Math.round(595 * zoom)}px`;
+  const scoreTone =
+    !atsReport
+      ? 'neutral'
+      : atsReport.overall_score >= 75
+        ? 'ok'
+        : atsReport.overall_score >= 50
+          ? 'warn'
+          : 'danger';
 
   return (
     <section className="preview-pane">
       <div className="pane-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <strong style={{ fontSize: 12.5 }}>LaTeX PDF 实时预览</strong>
-          {building && <span className="status-pill neutral">排版验证中...</span>}
-          {!building && verification?.passed && !dirtySinceBuild && (
+          <div className="doc-tabs" style={{ marginRight: 4 }}>
+            <button
+              className={`doc-tab ${rightTab === 'preview' ? 'active' : ''}`}
+              onClick={() => setRightTab('preview')}
+            >
+              PDF 预览
+            </button>
+            <button
+              className={`doc-tab ${rightTab === 'ats' ? 'active' : ''}`}
+              onClick={() => setRightTab('ats')}
+              title="离线双语 JD 关键词与量化密度分析"
+            >
+              <Target size={12} style={{ marginRight: 3, verticalAlign: '-2px' }} />
+              ATS 匹配
+              {atsReport && (
+                <span className={`ats-inline-badge ${scoreTone}`}>{atsReport.overall_score}</span>
+              )}
+            </button>
+          </div>
+          {rightTab === 'preview' && building && (
+            <span className="status-pill neutral">排版验证中...</span>
+          )}
+          {rightTab === 'preview' && !building && verification?.passed && !dirtySinceBuild && (
             <button
               className="status-pill ok"
               style={{ border: 'none', cursor: 'pointer' }}
@@ -61,10 +97,10 @@ export function PreviewPane({
               {verification.page_count} 页已验
             </button>
           )}
-          {!building && dirtySinceBuild && (
+          {rightTab === 'preview' && !building && dirtySinceBuild && (
             <span className="status-pill warn">草稿已修改，等待重排</span>
           )}
-          {!building && verification && !verification.passed && (
+          {rightTab === 'preview' && !building && verification && !verification.passed && (
             <button
               className="status-pill danger"
               style={{ border: 'none', cursor: 'pointer' }}
@@ -174,40 +210,150 @@ export function PreviewPane({
         </div>
       )}
 
-      <div className="preview-canvas">
-        {doctor && !doctor.ready && previewUrls.length === 0 ? (
-          <div className="preview-empty">
-            <h4 style={{ margin: '0 0 8px' }}>首次使用需准备本地排版环境</h4>
-            <p className="card-item-sub" style={{ marginBottom: 12 }}>
-              缺少：{doctor.missing.join('、')}。点击下方按钮将由纯 Rust 内核自动下载校验 Tectonic
-              并生成静态 Noto Sans SC 字体（零 Python / 零 .venv）。
-            </p>
-            <button className="btn primary" onClick={onRunSetup} disabled={settingUp}>
-              {settingUp ? '正在自动准备引擎与字体...' : '一键安装本地 TeX 引擎与字体'}
-            </button>
-          </div>
-        ) : previewUrls.length === 0 ? (
-          <div className="preview-empty">
-            <h4 style={{ margin: '0 0 6px' }}>尚无渲染预览</h4>
-            <p className="card-item-sub" style={{ marginBottom: 12 }}>
-              编辑简历后会自动调用 LaTeX 排版并用 Rust Hayro 光栅化右侧真实成品页。
-            </p>
-            <button className="btn primary" onClick={onBuild} disabled={building}>
-              {building ? '排版中...' : '立即编译预览'}
-            </button>
-          </div>
-        ) : (
-          previewUrls.map((url, idx) => (
-            <div
-              key={idx}
-              className="preview-page-frame"
-              style={{ width: imgWidth }}
-            >
-              <img src={url} alt={`第 ${idx + 1} 页 PDF 渲染预览`} />
+      {rightTab === 'ats' ? (
+        <div className="ats-panel">
+          {!atsReport ? (
+            <div className="preview-empty">
+              <h4 style={{ margin: '0 0 6px' }}>正在计算离线 ATS 匹配度...</h4>
+              <p className="card-item-sub">所有分析均由纯 Rust 内核在本地离线完成。</p>
             </div>
-          ))
-        )}
-      </div>
+          ) : (
+            <>
+              <div className="ats-score-card">
+                <div className="ats-score-head">
+                  <div>
+                    <div className="card-item-sub">综合匹配度（离线纯 Rust 分析）</div>
+                    <div className="ats-score-value">
+                      {atsReport.overall_score}
+                      <span>/100</span>
+                    </div>
+                  </div>
+                  <button className="btn" onClick={onEditJd}>
+                    {atsReport.jd_provided ? '编辑目标 JD' : '粘贴目标岗位 JD'}
+                  </button>
+                </div>
+                <div className="ats-meter">
+                  <div
+                    className={`ats-meter-fill ${scoreTone}`}
+                    style={{ width: `${atsReport.overall_score}%` }}
+                  />
+                </div>
+                <div className="ats-metrics-grid">
+                  <div className="ats-metric">
+                    <span>JD 关键词覆盖</span>
+                    <strong>
+                      {atsReport.jd_provided
+                        ? `${atsReport.matched_count}/${atsReport.total_jd_keywords} (${atsReport.keyword_score}%)`
+                        : '未提供 JD'}
+                    </strong>
+                  </div>
+                  <div className="ats-metric">
+                    <span>量化成果要点</span>
+                    <strong>
+                      {atsReport.quantified_bullet_count}/{atsReport.bullet_count} (
+                      {Math.round(atsReport.quantified_ratio * 100)}%)
+                    </strong>
+                  </div>
+                  <div className="ats-metric">
+                    <span>结构与字数</span>
+                    <strong>
+                      {atsReport.section_count} 章节 · {atsReport.char_count} 字
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {atsReport.jd_provided && (
+                <>
+                  <div className="ats-section">
+                    <div className="ats-section-title">
+                      缺失高频 JD 关键词（{atsReport.missing_count}）— 点击复制，仅按真实经历补充
+                    </div>
+                    <div className="ats-chip-grid">
+                      {atsReport.missing_keywords.map((kw) => (
+                        <button
+                          key={kw.canonical}
+                          className="ats-chip missing"
+                          title={`JD 出现 ${kw.jd_count} 次 · 点击复制`}
+                          onClick={() => onCopyKeyword(kw.term)}
+                        >
+                          <span>{kw.term}</span>
+                          {kw.jd_count > 1 && <small>×{kw.jd_count}</small>}
+                        </button>
+                      ))}
+                      {atsReport.missing_keywords.length === 0 && (
+                        <span className="card-item-sub">已覆盖全部提取的高频 JD 关键词！</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="ats-section">
+                    <div className="ats-section-title">
+                      已命中关键词（{atsReport.matched_count}）
+                    </div>
+                    <div className="ats-chip-grid">
+                      {atsReport.matched_keywords.map((kw) => (
+                        <span
+                          key={kw.canonical}
+                          className="ats-chip matched"
+                          title={`简历出现 ${kw.resume_count} 次 / JD 出现 ${kw.jd_count} 次`}
+                        >
+                          <span>{kw.term}</span>
+                          <small>×{kw.resume_count}</small>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="ats-section">
+                <div className="ats-section-title">优化建议（基于事实，严禁编造）</div>
+                <ul className="ats-tips">
+                  {atsReport.suggestions.map((tip, idx) => (
+                    <li key={idx}>{tip}</li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="preview-canvas">
+          {doctor && !doctor.ready && previewUrls.length === 0 ? (
+            <div className="preview-empty">
+              <h4 style={{ margin: '0 0 8px' }}>首次使用需准备本地排版环境</h4>
+              <p className="card-item-sub" style={{ marginBottom: 12 }}>
+                缺少：{doctor.missing.join('、')}。点击下方按钮将由纯 Rust 内核自动下载校验 Tectonic
+                并生成静态 Noto Sans SC 字体（零 Python / 零 .venv）。
+              </p>
+              <button className="btn primary" onClick={onRunSetup} disabled={settingUp}>
+                {settingUp ? '正在自动准备引擎与字体...' : '一键安装本地 TeX 引擎与字体'}
+              </button>
+            </div>
+          ) : previewUrls.length === 0 ? (
+            <div className="preview-empty">
+              <h4 style={{ margin: '0 0 6px' }}>尚无渲染预览</h4>
+              <p className="card-item-sub" style={{ marginBottom: 12 }}>
+                编辑简历后会自动调用 LaTeX 排版并用 Rust Hayro 光栅化右侧真实成品页。
+              </p>
+              <button className="btn primary" onClick={onBuild} disabled={building}>
+                {building ? '排版中...' : '立即编译预览'}
+              </button>
+            </div>
+          ) : (
+            previewUrls.map((url, idx) => (
+              <div
+                key={idx}
+                className="preview-page-frame"
+                style={{ width: imgWidth }}
+              >
+                <img src={url} alt={`第 ${idx + 1} 页 PDF 渲染预览`} />
+              </div>
+            ))
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -19,6 +19,7 @@ import {
 import {
   desktopApi,
   isTauriRuntime,
+  type AtsMatchReport,
   type BootstrapPayload,
   type DiffResult,
   type DocPreview,
@@ -180,6 +181,7 @@ export default function App() {
   const [editMode, setEditMode] = useState<'wysiwyg' | 'markdown'>('wysiwyg');
   const [selection, setSelection] = useState<SelectionState>(DEFAULT_SELECTION);
   const [lint, setLint] = useState<LintReport | null>(null);
+  const [atsReport, setAtsReport] = useState<AtsMatchReport | null>(null);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [verification, setVerification] = useState<VerificationReport | null>(null);
 
@@ -282,6 +284,28 @@ export default function App() {
       }
     })();
   }, [applyBootstrap, flash]);
+
+  // Debounced live offline ATS match calculation whenever resume source or JD changes
+  useEffect(() => {
+    if (!activeResume) {
+      setAtsReport(null);
+      return;
+    }
+    if (!isTauriRuntime()) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const rep = await desktopApi.analyzeAts(source, jd, 30);
+        if (!cancelled) setAtsReport(rep);
+      } catch {
+        // ignore transient errors
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeResume, jd, source]);
 
   const activeTemplate = useMemo(
     () => templates.find((t) => t.id === activeResume?.meta.template_id) || templates[0],
@@ -1080,6 +1104,7 @@ export default function App() {
           doctor={doctor}
           previewUrls={previewUrls}
           verification={verification}
+          atsReport={atsReport}
           building={building}
           buildError={buildError}
           dirtySinceBuild={dirtySinceBuild}
@@ -1088,6 +1113,13 @@ export default function App() {
           settingUp={settingUp}
           onExportPdf={handleExportPdf}
           onExportBundle={handleExportBundle}
+          onEditJd={() => setDocTab('jd')}
+          onCopyKeyword={(term) => {
+            if (navigator.clipboard) {
+              void navigator.clipboard.writeText(term);
+            }
+            flash('ok', `已复制关键词：${term}`);
+          }}
         />
       </main>
 
