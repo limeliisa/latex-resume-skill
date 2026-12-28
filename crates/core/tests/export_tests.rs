@@ -41,7 +41,7 @@ fn export_ats_text_strips_markup_preserves_reading_order_and_safe_links() {
 fn export_standalone_html_escapes_xss_blocks_unsafe_links_and_reflects_template_metrics() {
     let tpl = get_template(&skill_dir(), "investment-banking").unwrap();
     let md = r#"# Jane <script>alert(1)</script> Doe
-[Portfolio](https://example.org/jane) · [Evil](javascript:alert(2))
+[Portfolio](https://example.org/jane) · [Wiki](https://en.wikipedia.org/wiki/Rust_\(programming_language\)) · [Evil](javascript:alert(2))
 
 ## Experience
 ### Acme Capital | Associate | 2024 - Present
@@ -49,15 +49,19 @@ fn export_standalone_html_escapes_xss_blocks_unsafe_links_and_reflects_template_
 "#;
 
     let html = export_standalone_html(md, &tpl, PaperSize::Letter);
-    assert!(html.starts_with("<!DOCTYPE html>"));
+    assert!(html.starts_with("<!DOCTYPE html>\n<html lang=\"en\">"));
     assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
     assert!(!html.contains("<script>alert(1)</script>"));
     assert!(html.contains("href=\"https://example.org/jane\""));
+    assert!(html.contains("href=\"https://en.wikipedia.org/wiki/Rust_(programming_language)\""));
     assert!(!html.contains("javascript:alert(2)"));
     assert!(html.contains("<strong>automated</strong>"));
     assert!(html.contains("size: letter;"));
     assert!(html.contains(&tpl.layout.colors.stronggray));
     assert!(html.contains("TeX Gyre Termes"));
+
+    let zh_html = export_standalone_html("# 林清远\n## 教育背景\n- 计算机科学", &tpl, PaperSize::A4);
+    assert!(zh_html.contains("<html lang=\"zh-CN\">"));
 }
 
 #[test]

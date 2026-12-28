@@ -138,13 +138,13 @@ fn render_inline(text: &str, mode: InlineMode, depth: usize) -> String {
             continue;
         }
 
-        // Link `[label](url)`
+        // Link `[label](url)` with escape-aware closing `)` scan (supports `\( ... \)`)
         if rest.starts_with('[')
             && let Some(mid) = rest[1..].find("](")
         {
             let label_raw = &rest[1..1 + mid];
             let url_start = 1 + mid + 2;
-            if let Some(close_paren) = rest[url_start..].find(')') {
+            if let Some(close_paren) = find_unescaped_close_paren(&rest[url_start..]) {
                 let raw_url = &rest[url_start..url_start + close_paren];
                 let unescaped_url = unescape_url(raw_url);
                 let label = render_inline(label_raw, mode, depth + 1);
@@ -187,6 +187,47 @@ fn render_inline(text: &str, mode: InlineMode, depth: usize) -> String {
         i += ch.len_utf8();
     }
     out
+}
+
+fn find_unescaped_close_paren(slice: &str) -> Option<usize> {
+    let mut i = 0usize;
+    while i < slice.len() {
+        let rest = &slice[i..];
+        let ch = rest.chars().next()?;
+        if ch == '\\'
+            && let Some(next) = rest[1..].chars().next()
+            && is_ascii_punctuation(next)
+        {
+            i += 1 + next.len_utf8();
+            continue;
+        }
+        if ch == ')' {
+            return Some(i);
+        }
+        i += ch.len_utf8();
+    }
+    None
+}
+
+fn sanitize_css_hex<'a>(value: &'a str, fallback: &'a str) -> &'a str {
+    let trimmed = value.trim();
+    let hex = trimmed.strip_prefix('#').unwrap_or("");
+    if (hex.len() == 3 || hex.len() == 6) && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        trimmed
+    } else {
+        fallback
+    }
+}
+
+fn detect_html_lang(source: &str) -> &'static str {
+    if source
+        .chars()
+        .any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c) || ('\u{3400}'..='\u{4DBF}').contains(&c))
+    {
+        "zh-CN"
+    } else {
+        "en"
+    }
 }
 
 fn unescape_url(raw: &str) -> String {
@@ -376,10 +417,11 @@ pub fn export_standalone_html(
         .unwrap_or_else(|| "Resume".to_string());
 
     let layout = &template.layout;
-    let accent = &layout.colors.stronggray;
-    let body_color = &layout.colors.bodygray;
-    let muted = &layout.colors.mutedgray;
-    let link_color = &layout.colors.linkblue;
+    let accent = sanitize_css_hex(&layout.colors.stronggray, "#111827");
+    let body_color = sanitize_css_hex(&layout.colors.bodygray, "#333333");
+    let muted = sanitize_css_hex(&layout.colors.mutedgray, "#666666");
+    let link_color = sanitize_css_hex(&layout.colors.linkblue, "#1d4ed8");
+    let html_lang = detect_html_lang(source);
     let font_stack = css_font_stack(&layout.font_family);
     let header_align = match layout.header_align.as_str() {
         "left" => "left",
@@ -498,7 +540,7 @@ pub fn export_standalone_html(
 
     format!(
         r#"<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{html_lang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
