@@ -12,8 +12,9 @@ use crate::build::{
     BuildOptions, BuildOutcome, DEFAULT_BUILD_TIMEOUT_SECS, DEFAULT_PREVIEW_DPI,
     DEFAULT_TECTONIC_BUNDLE, EngineChoice, build_resume,
 };
-use crate::logos::{sha256_hex, validate_svg};
-use crate::markdown::validate_font_size;
+use crate::evidence::audit_evidence_claims;
+use crate::logos::{known_logo_ids, sha256_hex, validate_svg};
+use crate::markdown::{lint_markdown, validate_font_size};
 use crate::templates::{PaperSize, get_template};
 use crate::verify::{VerificationReport, render_pdf_to_pngs, validate_avatar_asset};
 
@@ -841,6 +842,19 @@ pub fn delete_resume(library_root: &Path, id: &str) -> Result<(), String> {
         updated_at: now_iso8601_utc(),
     };
     let _ = atomic_write_json(&cfg_path, &cfg);
+    if let Ok(mut docs) = list_docs(library_root) {
+        let mut changed = false;
+        for doc in &mut docs {
+            let before = doc.linked_resume_ids.len();
+            doc.linked_resume_ids.retain(|rid| rid != &slug);
+            if doc.linked_resume_ids.len() != before {
+                changed = true;
+            }
+        }
+        if changed {
+            let _ = save_docs_index(library_root, &docs);
+        }
+    }
     Ok(())
 }
 
@@ -1576,4 +1590,225 @@ pub fn delete_doc(library_root: &Path, doc_id: &str) -> Result<(), String> {
     }
     save_docs_index(library_root, &docs)?;
     Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ResumeHealthItem {
+    pub id: String,
+    pub title: String,
+    pub template_id: String,
+    pub template_valid: bool,
+    pub lint_valid: bool,
+    pub lint_errors: usize,
+    pub lint_warnings: usize,
+    pub placeholder_count: usize,
+    pub unbacked_claim_count: usize,
+    pub total_claims: usize,
+    pub issues: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DocHealthItem {
+    pub id: String,
+    pub title: String,
+    pub filename: String,
+    pub file_exists: bool,
+    pub sha256_valid: bool,
+    pub dangling_resume_links: Vec<String>,
+    pub issues: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LibraryHealthReport {
+    pub healthy: bool,
+    pub total_resumes: usize,
+    pub healthy_resumes: usize,
+    pub total_docs: usize,
+    pub healthy_docs: usize,
+    pub total_issues: usize,
+    pub total_unbacked_claims: usize,
+    pub resumes: Vec<ResumeHealthItem>,
+    pub docs: Vec<DocHealthItem>,
+}
+
+/// Audit every resume and reference document in the local library for Markdown syntax errors,
+/// unknown templates, leftover placeholders, unbacked numeric claims, missing/corrupted doc
+/// files (SHA-256 verification), and dangling resume-to-doc links.
+pub fn check_library_health(
+    library_root: &Path,
+    skill_dir: &Path,
+) -> Result<LibraryHealthReport, String> {
+    let resumes_meta = list_resumes(library_root)?;
+    let docs_meta = list_docs(library_root)?;
+    let known_logos = known_logo_ids(skill_dir)?;
+    let resume_id_set: BTreeSet<String> = resumes_meta.iter().map(|r| r.id.clone()).collect();
+
+    let mut resume_reports = Vec::with_capacity(resumes_meta.len());
+    let mut healthy_resumes = 0usize;
+    let mut total_issues = 0usize;
+    let mut total_unbacked_claims = 0usize;
+
+    for meta in &resumes_meta {
+        let mut issues = Vec::new();
+        let detail = match get_resume(library_root, &meta.id) {
+            Ok(d) => d,
+            Err(err) => {
+                issues.push(format!("Failed reading resume detail: {err}"));
+                total_issues += issues.len();
+                resume_reports.push(ResumeHealthItem {
+                    id: meta.id.clone(),
+                    title: meta.title.clone(),
+                    template_id: meta.template_id.clone(),
+                    template_valid: false,
+                    lint_valid: false,
+                    lint_errors: 1,
+                    lint_warnings: 0,
+                    placeholder_count: 0,
+                    unbacked_claim_count: 0,
+                    total_claims: 0,
+                    issues,
+                });
+                continue;
+            }
+        };
+
+        let tpl_res = get_template(skill_dir, &detail.meta.template_id);
+        let template_valid = tpl_res.is_ok();
+        let paper = match PaperSize::parse(&detail.meta.paper) {
+            Ok(p) => p,
+            Err(err) => {
+                issues.push(format!("Invalid paper setting '{}': {err}", detail.meta.paper));
+                PaperSize::A4
+            }
+        };
+        if let Some(ref avatar_name) = detail.meta.avatar {
+            let trimmed = avatar_name.trim();
+            if !trimmed.is_empty()
+                && let Ok(rdir) = resume_dir(library_root, &detail.meta.id)
+                && !rdir.join(trimmed).is_file()
+            {
+                issues.push(format!("Declared avatar file missing: {trimmed}"));
+            }
+        }
+        let (lint_valid, lint_errors, lint_warnings) = match tpl_res {
+            Ok(spec) => {
+                let rep = lint_markdown(
+                    &detail.source,
+                    &spec,
+                    detail.meta.font_size,
+                    paper,
+                    &known_logos,
+                );
+                for err in &rep.errors {
+                    issues.push(format!("Lint error [{}]: {}", err.code, err.message));
+                }
+                (rep.valid, rep.errors.len(), rep.warnings.len())
+            }
+            Err(err) => {
+                issues.push(format!("Invalid template '{}': {err}", detail.meta.template_id));
+                (false, 1, 0)
+            }
+        };
+
+        let ev = audit_evidence_claims(&detail.source, &detail.evidence);
+        for ph in &ev.placeholders {
+            issues.push(format!("Unconfirmed placeholder '{}' at L{}", ph.marker, ph.line));
+        }
+        total_unbacked_claims += ev.unbacked_claims.len();
+
+        if issues.is_empty() {
+            healthy_resumes += 1;
+        } else {
+            total_issues += issues.len();
+        }
+
+        resume_reports.push(ResumeHealthItem {
+            id: detail.meta.id,
+            title: detail.meta.title,
+            template_id: detail.meta.template_id,
+            template_valid,
+            lint_valid,
+            lint_errors,
+            lint_warnings,
+            placeholder_count: ev.placeholders.len(),
+            unbacked_claim_count: ev.unbacked_claims.len(),
+            total_claims: ev.total_claims,
+            issues,
+        });
+    }
+
+    let mut doc_reports = Vec::with_capacity(docs_meta.len());
+    let mut healthy_docs = 0usize;
+
+    for doc in &docs_meta {
+        let mut issues = Vec::new();
+        let file_path = library_root.join("docs/files").join(&doc.filename);
+        let file_exists = file_path.is_file();
+        let sha256_valid = if file_exists {
+            match fs::read(&file_path) {
+                Ok(bytes) => {
+                    let actual = sha256_hex(&bytes);
+                    if actual == doc.sha256 {
+                        true
+                    } else {
+                        issues.push(format!(
+                            "SHA-256 mismatch for '{}' (expected {}..., got {}...)",
+                            doc.filename,
+                            &doc.sha256[..doc.sha256.len().min(12)],
+                            &actual[..actual.len().min(12)]
+                        ));
+                        false
+                    }
+                }
+                Err(err) => {
+                    issues.push(format!("Failed reading doc file '{}': {err}", doc.filename));
+                    false
+                }
+            }
+        } else {
+            issues.push(format!("Stored file missing: docs/files/{}", doc.filename));
+            false
+        };
+
+        let dangling_resume_links: Vec<String> = doc
+            .linked_resume_ids
+            .iter()
+            .filter(|rid| !resume_id_set.contains(*rid))
+            .cloned()
+            .collect();
+        if !dangling_resume_links.is_empty() {
+            issues.push(format!(
+                "Dangling resume link(s): {}",
+                dangling_resume_links.join(", ")
+            ));
+        }
+
+        if issues.is_empty() {
+            healthy_docs += 1;
+        } else {
+            total_issues += issues.len();
+        }
+
+        doc_reports.push(DocHealthItem {
+            id: doc.id.clone(),
+            title: doc.title.clone(),
+            filename: doc.filename.clone(),
+            file_exists,
+            sha256_valid,
+            dangling_resume_links,
+            issues,
+        });
+    }
+
+    Ok(LibraryHealthReport {
+        healthy: total_issues == 0,
+        total_resumes: resume_reports.len(),
+        healthy_resumes,
+        total_docs: doc_reports.len(),
+        healthy_docs,
+        total_issues,
+        total_unbacked_claims,
+        resumes: resume_reports,
+        docs: doc_reports,
+    })
 }
