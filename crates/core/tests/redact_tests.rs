@@ -1,4 +1,18 @@
+use std::collections::HashSet;
+use std::path::PathBuf;
+
+use latex_resume_core::markdown::lint_markdown;
 use latex_resume_core::redact::{RedactionOptions, redact_resume_markdown};
+use latex_resume_core::templates::{PaperSize, get_template};
+
+fn skill_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("skills/latex-resume")
+}
 
 #[test]
 fn redact_masks_emails_phones_avatar_name_and_custom_terms_without_touching_dates_or_metrics() {
@@ -31,7 +45,7 @@ fn redact_masks_emails_phones_avatar_name_and_custom_terms_without_touching_date
     assert_eq!(report.total_redactions, 9);
 
     let out = &report.redacted_markdown;
-    assert!(out.starts_with("# [CANDIDATE]\n"));
+    assert!(out.starts_with("# REDACTED_CANDIDATE\n"));
     assert!(!out.contains("![avatar:"));
     assert!(!out.contains("张三丰"));
     assert!(!out.contains("138-0013-8000"));
@@ -40,11 +54,23 @@ fn redact_masks_emails_phones_avatar_name_and_custom_terms_without_touching_date
     assert!(!out.contains("zhang@secret.com"));
     assert!(!out.contains("backup@corp.io"));
     assert!(!out.contains("星辰机密科技"));
+    assert!(out.contains("REDACTED_EMAIL"));
+    assert!(out.contains("REDACTED_PHONE"));
+    assert!(out.contains("REDACTED"));
 
     // Preserve dates and quantitative metrics intact
     assert!(out.contains("2022.06 - 2026.12"));
     assert!(out.contains("12000 QPS"));
     assert!(out.contains("45.5%"));
+
+    // Redacted Markdown MUST remain 100% valid compilable resume syntax
+    let tpl = get_template(&skill_dir(), "classic").unwrap();
+    let lint = lint_markdown(out, &tpl, 10.5, PaperSize::A4, &HashSet::new());
+    assert!(
+        lint.valid,
+        "redacted markdown failed lint_markdown: {:?}",
+        lint.errors
+    );
 
     // Serialized report must not leak secret terms anywhere
     let json = serde_json::to_string(&report).unwrap();

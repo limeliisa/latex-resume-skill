@@ -1835,6 +1835,7 @@ export function RedactExportModal({
   const [customRaw, setCustomRaw] = useState('');
   const [report, setReport] = useState<RedactionReport | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -1873,9 +1874,12 @@ export function RedactExportModal({
     });
     if (!dest) return;
     setBusy(true);
+    setError(null);
     try {
       await onExportRedacted(report.redacted_markdown, dest);
       onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -1893,6 +1897,20 @@ export function RedactExportModal({
           </button>
         </div>
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {error && (
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: 6,
+                background: 'var(--danger-soft)',
+                border: '1px solid rgba(185, 28, 28, 0.3)',
+                color: 'var(--danger)',
+                fontSize: 12,
+              }}
+            >
+              导出失败：{error}
+            </div>
+          )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12.5 }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
               <input type="checkbox" checked={maskName} onChange={(e) => setMaskName(e.target.checked)} />

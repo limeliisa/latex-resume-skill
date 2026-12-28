@@ -70,7 +70,7 @@ fn redact_emails_in_line(line: &str) -> (String, usize) {
         {
             let url_start = i + 1 + mid + 2;
             if let Some(close) = line[url_start..].find(')') {
-                working.push_str("[EMAIL]");
+                working.push_str("REDACTED_EMAIL");
                 count += 1;
                 i = url_start + close + 1;
                 continue;
@@ -87,7 +87,7 @@ fn redact_emails_in_line(line: &str) -> (String, usize) {
                 end += 1;
             }
             if bytes[i + 7..end].contains(&b'@') {
-                working.push_str("[EMAIL]");
+                working.push_str("REDACTED_EMAIL");
                 count += 1;
                 i = end;
                 continue;
@@ -108,7 +108,7 @@ fn redact_emails_in_line(line: &str) -> (String, usize) {
             && let Some((end, ok)) = match_bare_email(bytes, i)
             && ok
         {
-            working.push_str("[EMAIL]");
+            working.push_str("REDACTED_EMAIL");
             count += 1;
             i = end;
             continue;
@@ -240,7 +240,7 @@ fn redact_phones_in_line(line: &str) -> (String, usize) {
     let mut i = 0usize;
     while i < line.len() {
         if let Some(end) = match_phone_at(line, i) {
-            out.push_str("[PHONE]");
+            out.push_str("REDACTED_PHONE");
             count += 1;
             i = end;
             continue;
@@ -266,7 +266,7 @@ fn redact_custom_term(text: &str, term: &str) -> (String, usize) {
         while let Some(rel) = lower_text[cursor..].find(&lower_term) {
             let abs = cursor + rel;
             out.push_str(&text[cursor..abs]);
-            out.push_str("[REDACTED]");
+            out.push_str("REDACTED");
             count += 1;
             cursor = abs + lower_term.len();
         }
@@ -277,7 +277,7 @@ fn redact_custom_term(text: &str, term: &str) -> (String, usize) {
         if count == 0 {
             (text.to_string(), 0)
         } else {
-            (text.replace(term, "[REDACTED]"), count)
+            (text.replace(term, "REDACTED"), count)
         }
     }
 }
@@ -310,7 +310,7 @@ pub fn redact_resume_markdown(source: &str, options: &RedactionOptions) -> Redac
             if clean_name.chars().count() >= 2 {
                 extracted_name = Some(clean_name.to_string());
             }
-            out_lines.push("# [CANDIDATE]".to_string());
+            out_lines.push("# REDACTED_CANDIDATE".to_string());
             name_redacted = true;
             continue;
         }
