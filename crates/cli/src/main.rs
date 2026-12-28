@@ -13,6 +13,7 @@ use latex_resume::build::{
     EngineChoice, build_resume,
 };
 use latex_resume::evidence::audit_evidence_claims;
+use latex_resume::export::{ExportFormat, export_ats_text, export_standalone_html};
 use latex_resume::import::{ImportResumeRequest, import_resume_into_library};
 use latex_resume::init::init_workspace;
 use latex_resume::library::{
@@ -111,6 +112,21 @@ enum Commands {
         fail_under: Option<u8>,
         #[arg(long)]
         json: bool,
+    },
+
+    /// Export resume Markdown to clean ATS plain text (.txt) or self-contained HTML5 (.html)
+    Export {
+        #[arg(long)]
+        source: PathBuf,
+        /// Output format: txt (ATS plain text) or html (standalone printable HTML5)
+        #[arg(long, default_value = "html")]
+        format: String,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "classic")]
+        template: String,
+        #[arg(long, default_value = "a4")]
+        paper: String,
     },
 
     /// Compile Markdown resume into LaTeX, PDF, verification report, and PNG previews
@@ -580,6 +596,41 @@ fn run() -> Result<i32, String> {
             {
                 return Ok(2);
             }
+            Ok(0)
+        }
+        Commands::Export {
+            source,
+            format,
+            output,
+            template,
+            paper,
+        } => {
+            let fmt = ExportFormat::parse(&format)?;
+            let paper_size = PaperSize::parse(&paper)?;
+            let raw = fs::read_to_string(&source)
+                .map_err(|e| format!("Failed reading {}: {e}", source.display()))?;
+            let rendered = match fmt {
+                ExportFormat::Txt => export_ats_text(&raw),
+                ExportFormat::Html => {
+                    let spec = get_template(&skill_dir, &template)?;
+                    export_standalone_html(&raw, &spec, paper_size)
+                }
+            };
+            if let Some(parent) = output.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                fs::create_dir_all(parent).map_err(|e| {
+                    format!("Failed creating output directory {}: {e}", parent.display())
+                })?;
+            }
+            fs::write(&output, rendered.as_bytes())
+                .map_err(|e| format!("Failed writing {}: {e}", output.display()))?;
+            println!(
+                "Exported {:?} ({} bytes) -> {}",
+                fmt,
+                rendered.len(),
+                output.display()
+            );
             Ok(0)
         }
         Commands::Build {
