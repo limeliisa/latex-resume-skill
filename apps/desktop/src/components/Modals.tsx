@@ -20,6 +20,7 @@ import {
   type DesktopPreferences,
   type DiffResult,
   type DocPreview,
+  type DoctorReport,
   type EvidenceAuditReport,
   type ImportResumeRequest,
   type LogoApiItem,
@@ -32,6 +33,7 @@ import {
 import { filterResumesByQuery, parseTagInput } from '../lib/shortcuts';
 import { extractDocSegments, formatCitationMarkdown } from '../lib/docsHub';
 import { dedupeMetricClaims, formatCoverageSummary } from '../lib/evidenceHelpers';
+import { formatDiagnosticsReport, sanitizeLocalPath } from '../lib/workspaceUi';
 
 export function NewResumeModal({
   templates,
@@ -1981,6 +1983,114 @@ export function RedactExportModal({
           </button>
           <button className="btn primary" disabled={!report || busy} onClick={() => void handleSave()}>
             <Download size={13} /> {busy ? '导出中...' : '导出脱敏 .md'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DoctorDiagnosticsModal({
+  doctor,
+  libraryRoot,
+  settingUp,
+  onRunSetup,
+  onCopyDiagnostics,
+  onClose,
+}: {
+  doctor: DoctorReport;
+  libraryRoot: string;
+  settingUp: boolean;
+  onRunSetup: () => void;
+  onCopyDiagnostics: (markdown: string) => void;
+  onClose: () => void;
+}) {
+  const diagnosticMarkdown = useMemo(
+    () =>
+      formatDiagnosticsReport(
+        doctor,
+        libraryRoot,
+        typeof navigator !== 'undefined' ? navigator.platform || navigator.userAgent : ''
+      ),
+    [doctor, libraryRoot]
+  );
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card narrow" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <ShieldCheck size={16} /> 本地排版环境诊断（Doctor）
+          </h3>
+          <button className="btn ghost icon-only" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="tag-row">
+            <span
+              className="mini-tag"
+              style={{
+                background: doctor.ready ? 'var(--ok-soft)' : 'var(--warn-soft)',
+                color: doctor.ready ? 'var(--ok)' : 'var(--warn)',
+              }}
+            >
+              {doctor.ready ? '环境就绪' : `缺少 ${doctor.missing.length} 项依赖`}
+            </span>
+            <span className="mini-tag">v{doctor.version}</span>
+            <span className="mini-tag">{doctor.templates_count} 模板</span>
+            <span className="mini-tag">{doctor.logos_count} 图标</span>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gap: 6,
+              padding: 10,
+              borderRadius: 6,
+              border: '1px solid var(--border)',
+              background: 'var(--surface-subtle)',
+              fontSize: 12,
+            }}
+          >
+            <div>
+              <strong>运行时：</strong> {doctor.runtime}
+            </div>
+            <div>
+              <strong>TeX 引擎：</strong> {doctor.engine || '未检测到'}
+              {doctor.engine_path ? ` (${sanitizeLocalPath(doctor.engine_path)})` : ''}
+            </div>
+            <div>
+              <strong>静态 Noto 字体：</strong> {doctor.fonts_ready ? '已就绪' : '待准备'}
+            </div>
+            <div>
+              <strong>简历库目录：</strong> {sanitizeLocalPath(libraryRoot)}
+            </div>
+            <div>
+              <strong>Skill 资源目录：</strong> {sanitizeLocalPath(doctor.skill_dir)}
+            </div>
+            {doctor.missing.length > 0 && (
+              <div style={{ color: 'var(--danger)' }}>
+                <strong>缺失项：</strong> {doctor.missing.join('、')}
+              </div>
+            )}
+          </div>
+
+          <div className="card-item-sub">
+            复制诊断报告时已自动将本机路径中的用户名脱敏为 <code>&lt;user&gt;</code>，可直接粘贴至 GitHub Bug Report。
+          </div>
+        </div>
+        <div className="modal-foot">
+          {!doctor.ready && (
+            <button className="btn" disabled={settingUp} onClick={onRunSetup}>
+              {settingUp ? '正在安装...' : '一键安装 Tectonic 与字体'}
+            </button>
+          )}
+          <button className="btn" onClick={() => onCopyDiagnostics(diagnosticMarkdown)}>
+            复制脱敏诊断报告
+          </button>
+          <button className="btn primary" onClick={onClose}>
+            关闭
           </button>
         </div>
       </div>
