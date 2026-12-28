@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  FileArchive,
   Play,
   ShieldCheck,
   Target,
@@ -25,7 +24,11 @@ interface PreviewPaneProps {
   onRunSetup: () => void;
   settingUp: boolean;
   onExportPdf: () => void;
+  onExportHtml: () => void;
+  onExportAtsText: () => void;
+  onExportTex: () => void;
   onExportBundle: () => void;
+  onCopyAtsText: () => void;
   onEditJd: () => void;
   onCopyKeyword: (term: string) => void;
 }
@@ -42,7 +45,11 @@ export function PreviewPane({
   onRunSetup,
   settingUp,
   onExportPdf,
+  onExportHtml,
+  onExportAtsText,
+  onExportTex,
   onExportBundle,
+  onCopyAtsText,
   onEditJd,
   onCopyKeyword,
 }: PreviewPaneProps) {
@@ -147,19 +154,28 @@ export function PreviewPane({
               </button>
             </>
           ) : (
-            atsReport &&
-            atsReport.missing_keywords.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <button
                 className="btn"
                 style={{ height: 26 }}
-                title="复制全部缺失的高频 JD 关键词"
-                onClick={() =>
-                  onCopyKeyword(atsReport.missing_keywords.map((k) => k.term).join('、'))
-                }
+                title="复制逻辑阅读顺序的 ATS 纯文本（适合粘贴到网申系统）"
+                onClick={onCopyAtsText}
               >
-                <Copy size={12} /> 复制缺失词
+                <Copy size={12} /> 复制 ATS 文本
               </button>
-            )
+              {atsReport && atsReport.missing_keywords.length > 0 && (
+                <button
+                  className="btn"
+                  style={{ height: 26 }}
+                  title="复制全部缺失的高频 JD 关键词"
+                  onClick={() =>
+                    onCopyKeyword(atsReport.missing_keywords.map((k) => k.term).join('、'))
+                  }
+                >
+                  <Copy size={12} /> 复制缺失词
+                </button>
+              )}
+            </div>
           )}
           <button className="btn" style={{ height: 26 }} onClick={onBuild} disabled={building}>
             <Play size={12} /> 立即编译
@@ -173,15 +189,28 @@ export function PreviewPane({
           >
             <Download size={12} /> PDF
           </button>
-          <button
-            className="btn"
-            style={{ height: 26 }}
-            onClick={onExportBundle}
+          <select
+            className="select"
+            style={{ height: 26, fontSize: 11.5 }}
+            aria-label="更多导出格式"
             disabled={building}
-            title="导出含 Markdown / TeX / PDF / 证据台账的完整 ZIP 归档"
+            value=""
+            onChange={(e) => {
+              const fmt = e.target.value;
+              if (fmt === 'html') onExportHtml();
+              else if (fmt === 'txt') onExportAtsText();
+              else if (fmt === 'copy-ats') onCopyAtsText();
+              else if (fmt === 'tex') onExportTex();
+              else if (fmt === 'zip') onExportBundle();
+            }}
           >
-            <FileArchive size={12} /> ZIP
-          </button>
+            <option value="">更多导出…</option>
+            <option value="html">独立 HTML (.html)</option>
+            <option value="txt">ATS 纯文本 (.txt)</option>
+            <option value="copy-ats">复制 ATS 纯文本到剪贴板</option>
+            <option value="tex">可编辑 LaTeX (.tex)</option>
+            <option value="zip">完整归档 (.zip)</option>
+          </select>
         </div>
       </div>
 

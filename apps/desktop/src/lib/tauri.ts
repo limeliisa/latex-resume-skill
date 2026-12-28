@@ -406,6 +406,13 @@ export const desktopApi = {
     invoke<string>('export_resume_pdf', { id, destPath }),
   exportBundle: (id: string, destZip: string) =>
     invoke<string>('export_library_bundle', { id, destZip }),
+  renderAtsText: (source: string) => invoke<string>('render_resume_ats_text', { source }),
+  exportAtsText: (id: string, destPath: string) =>
+    invoke<string>('export_resume_ats_text', { id, destPath }),
+  exportHtml: (id: string, destPath: string) =>
+    invoke<string>('export_resume_html', { id, destPath }),
+  exportTex: (id: string, destPath: string) =>
+    invoke<string>('export_resume_tex', { id, destPath }),
   listDocs: () => invoke<LibraryDoc[]>('list_library_docs'),
   importDocFile: (
     filePath: string,

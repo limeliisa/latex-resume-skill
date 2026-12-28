@@ -14,6 +14,7 @@ use latex_resume_core::backup::{
 };
 use latex_resume_core::build::EngineChoice;
 use latex_resume_core::evidence::{EvidenceAuditReport, audit_evidence_claims};
+use latex_resume_core::export::{export_ats_text, export_standalone_html};
 use latex_resume_core::import::{
     ImportResumeRequest, ImportResumeResult, import_resume_into_library,
 };
@@ -29,7 +30,7 @@ use latex_resume_core::library::{
 use latex_resume_core::logos::{
     add_custom_logo, known_logo_ids, load_catalogue, resolve_logo_path, svg_aspect_ratio,
 };
-use latex_resume_core::markdown::{LintReport, lint_markdown};
+use latex_resume_core::markdown::{LintReport, convert_markdown, lint_markdown};
 use latex_resume_core::setup::{DoctorReport, diagnose, ensure_engine, ensure_fonts};
 use latex_resume_core::skill::resolve_skill_dir;
 use latex_resume_core::templates::{PaperSize, TemplateApiItem, get_template, load_registry};
@@ -631,6 +632,89 @@ fn export_library_bundle(
     Ok(out.to_string_lossy().to_string())
 }
 
+fn write_export_atomic(dest_path: &str, bytes: &[u8]) -> Result<String, String> {
+    let trimmed = dest_path.trim();
+    if trimmed.is_empty() {
+        return Err("Export destination path cannot be empty".to_string());
+    }
+    let dest = PathBuf::from(trimmed);
+    if let Some(parent) = dest.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed creating export directory {}: {e}", parent.display()))?;
+    }
+    let file_name = dest
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| format!("Invalid export filename: {trimmed}"))?;
+    let tmp = dest.with_file_name(format!(".{file_name}.{}.tmp", std::process::id()));
+    fs::write(&tmp, bytes)
+        .map_err(|e| format!("Failed writing temporary export file {}: {e}", tmp.display()))?;
+    #[cfg(windows)]
+    if dest.exists() {
+        let _ = fs::remove_file(&dest);
+    }
+    if let Err(err) = fs::rename(&tmp, &dest) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("Failed moving export file to {trimmed}: {err}"));
+    }
+    Ok(trimmed.to_string())
+}
+
+#[tauri::command]
+fn render_resume_ats_text(source: String) -> String {
+    export_ats_text(&source)
+}
+
+#[tauri::command]
+fn export_resume_ats_text(
+    state: State<'_, AppState>,
+    id: String,
+    dest_path: String,
+) -> Result<String, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    let detail = get_resume(&rt.library_root, &id)?;
+    let txt = export_ats_text(&detail.source);
+    write_export_atomic(&dest_path, txt.as_bytes())
+}
+
+#[tauri::command]
+fn export_resume_html(
+    state: State<'_, AppState>,
+    id: String,
+    dest_path: String,
+) -> Result<String, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    let detail = get_resume(&rt.library_root, &id)?;
+    let spec = get_template(&rt.skill_dir, &detail.meta.template_id)?;
+    let paper = PaperSize::parse(&detail.meta.paper).unwrap_or(PaperSize::A4);
+    let html = export_standalone_html(&detail.source, &spec, paper);
+    write_export_atomic(&dest_path, html.as_bytes())
+}
+
+#[tauri::command]
+fn export_resume_tex(
+    state: State<'_, AppState>,
+    id: String,
+    dest_path: String,
+) -> Result<String, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    let detail = get_resume(&rt.library_root, &id)?;
+    let spec = get_template(&rt.skill_dir, &detail.meta.template_id)?;
+    let paper = PaperSize::parse(&detail.meta.paper).unwrap_or(PaperSize::A4);
+    let known_logos = known_logo_ids(&rt.skill_dir)?;
+    let converted = convert_markdown(
+        &detail.source,
+        &spec,
+        detail.meta.font_size,
+        paper,
+        detail.meta.avatar.as_deref(),
+        &known_logos,
+    )?;
+    write_export_atomic(&dest_path, converted.tex.as_bytes())
+}
+
 #[tauri::command]
 fn list_library_docs(state: State<'_, AppState>) -> Result<Vec<LibraryDoc>, String> {
     let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
@@ -836,6 +920,10 @@ pub fn run() {
             set_library_resume_avatar,
             export_resume_pdf,
             export_library_bundle,
+            render_resume_ats_text,
+            export_resume_ats_text,
+            export_resume_html,
+            export_resume_tex,
             list_library_docs,
             import_library_doc,
             import_library_doc_base64,
@@ -895,5 +983,18 @@ mod tests {
             ..Default::default()
         };
         assert!(bad.validated().is_err());
+    }
+
+    #[test]
+    fn write_export_atomic_creates_parents_overwrites_cleanly_and_rejects_empty() {
+        assert!(write_export_atomic("   ", b"hi").is_err());
+        let dir = std::env::temp_dir().join(format!("lrs-export-atomic-{}", std::process::id()));
+        let nested = dir.join("sub/resume.html");
+        let path_str = nested.to_string_lossy().to_string();
+        write_export_atomic(&path_str, b"v1").unwrap();
+        assert_eq!(fs::read_to_string(&nested).unwrap(), "v1");
+        write_export_atomic(&path_str, b"v2-updated").unwrap();
+        assert_eq!(fs::read_to_string(&nested).unwrap(), "v2-updated");
+        let _ = fs::remove_dir_all(&dir);
     }
 }
