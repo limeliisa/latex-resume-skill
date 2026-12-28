@@ -6,6 +6,8 @@ on:
     tags: ['v*']
   pull_request:
     paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'apps/desktop/**'
       - 'crates/core/**'
       - 'skills/latex-resume/assets/**'
