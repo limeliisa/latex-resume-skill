@@ -199,6 +199,7 @@ export function PreviewPane({
               const fmt = e.target.value;
               if (fmt === 'html') onExportHtml();
               else if (fmt === 'txt') onExportAtsText();
+              else if (fmt === 'copy-ats') onCopyAtsText();
               else if (fmt === 'tex') onExportTex();
               else if (fmt === 'zip') onExportBundle();
             }}
@@ -206,6 +207,7 @@ export function PreviewPane({
             <option value="">更多导出…</option>
             <option value="html">独立 HTML (.html)</option>
             <option value="txt">ATS 纯文本 (.txt)</option>
+            <option value="copy-ats">复制 ATS 纯文本到剪贴板</option>
             <option value="tex">可编辑 LaTeX (.tex)</option>
             <option value="zip">完整归档 (.zip)</option>
           </select>

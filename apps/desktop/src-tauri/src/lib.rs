@@ -632,6 +632,36 @@ fn export_library_bundle(
     Ok(out.to_string_lossy().to_string())
 }
 
+fn write_export_atomic(dest_path: &str, bytes: &[u8]) -> Result<String, String> {
+    let trimmed = dest_path.trim();
+    if trimmed.is_empty() {
+        return Err("Export destination path cannot be empty".to_string());
+    }
+    let dest = PathBuf::from(trimmed);
+    if let Some(parent) = dest.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed creating export directory {}: {e}", parent.display()))?;
+    }
+    let file_name = dest
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| format!("Invalid export filename: {trimmed}"))?;
+    let tmp = dest.with_file_name(format!(".{file_name}.{}.tmp", std::process::id()));
+    fs::write(&tmp, bytes)
+        .map_err(|e| format!("Failed writing temporary export file {}: {e}", tmp.display()))?;
+    #[cfg(windows)]
+    if dest.exists() {
+        let _ = fs::remove_file(&dest);
+    }
+    if let Err(err) = fs::rename(&tmp, &dest) {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("Failed moving export file to {trimmed}: {err}"));
+    }
+    Ok(trimmed.to_string())
+}
+
 #[tauri::command]
 fn render_resume_ats_text(source: String) -> String {
     export_ats_text(&source)
@@ -646,9 +676,7 @@ fn export_resume_ats_text(
     let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
     let detail = get_resume(&rt.library_root, &id)?;
     let txt = export_ats_text(&detail.source);
-    fs::write(&dest_path, txt.as_bytes())
-        .map_err(|e| format!("Failed exporting ATS text to {dest_path}: {e}"))?;
-    Ok(dest_path)
+    write_export_atomic(&dest_path, txt.as_bytes())
 }
 
 #[tauri::command]
@@ -662,9 +690,7 @@ fn export_resume_html(
     let spec = get_template(&rt.skill_dir, &detail.meta.template_id)?;
     let paper = PaperSize::parse(&detail.meta.paper).unwrap_or(PaperSize::A4);
     let html = export_standalone_html(&detail.source, &spec, paper);
-    fs::write(&dest_path, html.as_bytes())
-        .map_err(|e| format!("Failed exporting HTML to {dest_path}: {e}"))?;
-    Ok(dest_path)
+    write_export_atomic(&dest_path, html.as_bytes())
 }
 
 #[tauri::command]
@@ -686,9 +712,7 @@ fn export_resume_tex(
         detail.meta.avatar.as_deref(),
         &known_logos,
     )?;
-    fs::write(&dest_path, converted.tex.as_bytes())
-        .map_err(|e| format!("Failed exporting LaTeX source to {dest_path}: {e}"))?;
-    Ok(dest_path)
+    write_export_atomic(&dest_path, converted.tex.as_bytes())
 }
 
 #[tauri::command]
@@ -959,5 +983,18 @@ mod tests {
             ..Default::default()
         };
         assert!(bad.validated().is_err());
+    }
+
+    #[test]
+    fn write_export_atomic_creates_parents_overwrites_cleanly_and_rejects_empty() {
+        assert!(write_export_atomic("   ", b"hi").is_err());
+        let dir = std::env::temp_dir().join(format!("lrs-export-atomic-{}", std::process::id()));
+        let nested = dir.join("sub/resume.html");
+        let path_str = nested.to_string_lossy().to_string();
+        write_export_atomic(&path_str, b"v1").unwrap();
+        assert_eq!(fs::read_to_string(&nested).unwrap(), "v1");
+        write_export_atomic(&path_str, b"v2-updated").unwrap();
+        assert_eq!(fs::read_to_string(&nested).unwrap(), "v2-updated");
+        let _ = fs::remove_dir_all(&dir);
     }
 }
