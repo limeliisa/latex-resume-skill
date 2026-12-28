@@ -52,6 +52,7 @@ import {
   LogoPickerModal,
   NewResumeModal,
   QuickSwitcherModal,
+  RedactExportModal,
   SettingsModal,
   TailorResumeModal,
   TemplateDrawerModal,
@@ -226,6 +227,7 @@ export default function App() {
   const [showQuickSwitcher, setShowQuickSwitcher] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showEvidenceAuditModal, setShowEvidenceAuditModal] = useState(false);
+  const [showRedactModal, setShowRedactModal] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showLogos, setShowLogos] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
@@ -553,6 +555,7 @@ export default function App() {
         setShowQuickSwitcher(false);
         setShowSettingsModal(false);
         setShowEvidenceAuditModal(false);
+        setShowRedactModal(false);
         setShowEditMetaModal(false);
         setShowImportModal(false);
         setShowNewModal(false);
@@ -1349,6 +1352,7 @@ export default function App() {
           onExportAtsText={handleExportAtsText}
           onExportTex={handleExportTex}
           onExportBundle={handleExportBundle}
+          onOpenRedactModal={() => setShowRedactModal(true)}
           onCopyAtsText={() => void handleCopyAtsText()}
           onEditJd={() => setDocTab('jd')}
           onCopyKeyword={(term) => {
@@ -1571,6 +1575,28 @@ export default function App() {
           }}
           onOpenEvidenceTab={() => setDocTab('evidence')}
           onClose={() => setShowEvidenceAuditModal(false)}
+        />
+      )}
+
+      {showRedactModal && activeResume && (
+        <RedactExportModal
+          resumeId={activeResume.meta.id}
+          source={source}
+          onCopyRedacted={(text) => {
+            if (!navigator.clipboard) {
+              flash('danger', '当前环境不支持自动写入剪贴板');
+              return;
+            }
+            void navigator.clipboard
+              .writeText(text)
+              .then(() => flash('ok', '已复制脱敏简历 Markdown 到剪贴板'))
+              .catch(() => flash('danger', '写入剪贴板失败'));
+          }}
+          onExportRedacted={async (content, destPath) => {
+            await desktopApi.exportRedactedMarkdown(content, destPath);
+            flash('ok', `脱敏简历副本已导出至 ${destPath}`);
+          }}
+          onClose={() => setShowRedactModal(false)}
         />
       )}
 

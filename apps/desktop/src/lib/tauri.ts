@@ -294,6 +294,24 @@ export interface EvidenceAuditReport {
   placeholders: PlaceholderHit[];
 }
 
+export interface RedactionOptions {
+  mask_name: boolean;
+  mask_avatar: boolean;
+  mask_emails: boolean;
+  mask_phones: boolean;
+  custom_terms: string[];
+}
+
+export interface RedactionReport {
+  redacted_markdown: string;
+  name_redacted: boolean;
+  avatar_removed: boolean;
+  emails_redacted: number;
+  phones_redacted: number;
+  custom_redactions: number;
+  total_redactions: number;
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
@@ -413,6 +431,10 @@ export const desktopApi = {
     invoke<string>('export_resume_html', { id, destPath }),
   exportTex: (id: string, destPath: string) =>
     invoke<string>('export_resume_tex', { id, destPath }),
+  previewRedacted: (source: string, options: RedactionOptions) =>
+    invoke<RedactionReport>('preview_redacted_resume', { source, options }),
+  exportRedactedMarkdown: (content: string, destPath: string) =>
+    invoke<string>('export_redacted_markdown', { content, destPath }),
   listDocs: () => invoke<LibraryDoc[]>('list_library_docs'),
   importDocFile: (
     filePath: string,

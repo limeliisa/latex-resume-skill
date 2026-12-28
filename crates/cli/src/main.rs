@@ -25,6 +25,7 @@ use latex_resume::library::{
 use latex_resume::logos::{add_custom_logo, known_logo_ids, load_catalogue};
 use latex_resume::markdown::{convert_markdown, lint_markdown};
 use latex_resume::preview::run_preview_server;
+use latex_resume::redact::{RedactionOptions, redact_resume_markdown};
 use latex_resume::setup::{diagnose, ensure_engine, ensure_fonts, fetch_school_logos};
 use latex_resume::skill::resolve_skill_dir;
 use latex_resume::templates::{PaperSize, get_template, load_registry, sync_template_files};
@@ -110,6 +111,27 @@ enum Commands {
         /// Optional minimum overall score (0-100); returns exit code 2 when below threshold
         #[arg(long)]
         fail_under: Option<u8>,
+        #[arg(long)]
+        json: bool,
+    },
+
+    /// Redact PII (emails, phone numbers, avatar, optional name, custom terms) offline for safe sharing
+    Redact {
+        #[arg(long)]
+        source: PathBuf,
+        /// Optional output path for the redacted Markdown (prints to stdout if omitted)
+        #[arg(long)]
+        output: Option<PathBuf>,
+        /// Also replace the header candidate name (# Name) with # [CANDIDATE]
+        #[arg(long)]
+        mask_name: bool,
+        /// Keep ![avatar:...] lines instead of removing them
+        #[arg(long)]
+        keep_avatar: bool,
+        /// Additional sensitive terms to redact (may be passed multiple times)
+        #[arg(long)]
+        mask: Vec<String>,
+        /// Print structured JSON summary (when --output is set) or full report
         #[arg(long)]
         json: bool,
     },
@@ -595,6 +617,66 @@ fn run() -> Result<i32, String> {
                 && report.overall_score < min_score
             {
                 return Ok(2);
+            }
+            Ok(0)
+        }
+        Commands::Redact {
+            source,
+            output,
+            mask_name,
+            keep_avatar,
+            mask,
+            json,
+        } => {
+            let raw = fs::read_to_string(&source)
+                .map_err(|e| format!("Failed reading {}: {e}", source.display()))?;
+            let report = redact_resume_markdown(
+                &raw,
+                &RedactionOptions {
+                    mask_name,
+                    mask_avatar: !keep_avatar,
+                    mask_emails: true,
+                    mask_phones: true,
+                    custom_terms: mask,
+                },
+            );
+            if let Some(out_path) = output {
+                if let Some(parent) = out_path.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    fs::create_dir_all(parent).map_err(|e| {
+                        format!("Failed creating output directory {}: {e}", parent.display())
+                    })?;
+                }
+                fs::write(&out_path, report.redacted_markdown.as_bytes())
+                    .map_err(|e| format!("Failed writing {}: {e}", out_path.display()))?;
+                if json {
+                    let summary = serde_json::json!({
+                        "output": out_path.display().to_string(),
+                        "name_redacted": report.name_redacted,
+                        "avatar_removed": report.avatar_removed,
+                        "emails_redacted": report.emails_redacted,
+                        "phones_redacted": report.phones_redacted,
+                        "custom_redactions": report.custom_redactions,
+                        "total_redactions": report.total_redactions,
+                    });
+                    println!("{}", serde_json::to_string_pretty(&summary).unwrap());
+                } else {
+                    println!(
+                        "Redacted {} items (emails={}, phones={}, custom={}, name={}, avatar={}) -> {}",
+                        report.total_redactions,
+                        report.emails_redacted,
+                        report.phones_redacted,
+                        report.custom_redactions,
+                        report.name_redacted,
+                        report.avatar_removed,
+                        out_path.display()
+                    );
+                }
+            } else if json {
+                println!("{}", serde_json::to_string_pretty(&report).unwrap());
+            } else {
+                print!("{}", report.redacted_markdown);
             }
             Ok(0)
         }
