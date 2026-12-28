@@ -2,6 +2,7 @@ pub mod ats;
 pub mod backup;
 pub mod build;
 pub mod evidence;
+pub mod export;
 pub mod fonts;
 pub mod import;
 pub mod init;
