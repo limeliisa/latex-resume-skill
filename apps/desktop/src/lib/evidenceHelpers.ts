@@ -17,20 +17,40 @@ export function buildStarClaimTemplate(claim: MetricClaim): string {
 }
 
 /**
- * Generate deduplicated STAR templates for multiple unbacked claims.
- * Claims sharing the exact same `number_key` are merged into one template so
- * repeated references to the same metric do not create duplicate sections.
+ * Deduplicate metric claims sharing the same `number_key`, preserving first occurrence order.
  */
-export function buildBatchStarTemplates(claims: MetricClaim[]): string {
+export function dedupeMetricClaims(claims: MetricClaim[]): MetricClaim[] {
   const seen = new Set<string>();
-  const blocks: string[] = [];
+  const unique: MetricClaim[] = [];
   for (const claim of claims) {
     const key = claim.number_key.trim() || `${claim.line}:${claim.metric}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    blocks.push(buildStarClaimTemplate(claim));
+    unique.push(claim);
   }
-  return blocks.join('\n\n');
+  return unique;
+}
+
+/**
+ * Generate deduplicated STAR templates for multiple unbacked claims.
+ */
+export function buildBatchStarTemplates(claims: MetricClaim[]): string {
+  return dedupeMetricClaims(claims).map(buildStarClaimTemplate).join('\n\n');
+}
+
+/**
+ * Compute `[start, end]` character offsets in `text` for a 1-indexed line number so
+ * the Markdown source textarea can focus and highlight the exact line cleanly.
+ */
+export function lineOffsetRange(text: string, lineNumber: number): { start: number; end: number } {
+  const lines = text.split('\n');
+  const clamped = Math.max(1, Math.min(lines.length, Math.floor(lineNumber)));
+  let start = 0;
+  for (let i = 0; i < clamped - 1; i++) {
+    start += lines[i].length + 1;
+  }
+  const end = start + (lines[clamped - 1]?.length ?? 0);
+  return { start, end };
 }
 
 /**

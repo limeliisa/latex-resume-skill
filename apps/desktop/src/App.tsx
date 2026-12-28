@@ -62,6 +62,8 @@ import {
   appendEvidenceBlock,
   buildBatchStarTemplates,
   buildStarClaimTemplate,
+  dedupeMetricClaims,
+  lineOffsetRange,
 } from './lib/evidenceHelpers';
 
 const DEFAULT_SELECTION: SelectionState = {
@@ -179,6 +181,7 @@ const DEMO_BOOTSTRAP: BootstrapPayload = {
 
 export default function App() {
   const editorRef = useRef<PaperEditorHandle | null>(null);
+  const sourceTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
   const pendingDraftRef = useRef<{
     resumeId: string;
@@ -1239,6 +1242,7 @@ export default function App() {
 
             {docTab === 'resume' && editMode === 'markdown' && (
               <textarea
+                ref={sourceTextareaRef}
                 className="source-textarea"
                 value={source}
                 onChange={(e) => {
@@ -1547,15 +1551,23 @@ export default function App() {
             flash('ok', `已为指标 ${claim.metric} 生成 STAR 证据模板`);
           }}
           onInsertAllUnbacked={(claims) => {
-            const next = appendEvidenceBlock(evidence, buildBatchStarTemplates(claims));
+            const unique = dedupeMetricClaims(claims);
+            const next = appendEvidenceBlock(evidence, buildBatchStarTemplates(unique));
             setEvidence(next);
             setDocTab('evidence');
             scheduleAutoSave(source, next, jd, false);
-            flash('ok', `已批量生成 ${claims.length} 项待补充指标的 STAR 证据模板`);
+            flash('ok', `已批量生成 ${unique.length} 项待补充指标的 STAR 证据模板`);
           }}
-          onJumpToSource={() => {
+          onJumpToSource={(line) => {
             setDocTab('resume');
             setEditMode('markdown');
+            const range = lineOffsetRange(source, line);
+            window.requestAnimationFrame(() => {
+              const el = sourceTextareaRef.current;
+              if (!el) return;
+              el.focus();
+              el.setSelectionRange(range.start, range.end);
+            });
           }}
           onOpenEvidenceTab={() => setDocTab('evidence')}
           onClose={() => setShowEvidenceAuditModal(false)}

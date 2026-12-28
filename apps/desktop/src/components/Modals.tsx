@@ -29,7 +29,7 @@ import {
 } from '../lib/tauri';
 import { filterResumesByQuery, parseTagInput } from '../lib/shortcuts';
 import { extractDocSegments, formatCitationMarkdown } from '../lib/docsHub';
-import { formatCoverageSummary } from '../lib/evidenceHelpers';
+import { dedupeMetricClaims, formatCoverageSummary } from '../lib/evidenceHelpers';
 
 export function NewResumeModal({
   templates,
@@ -1642,11 +1642,15 @@ export function EvidenceAuditModal({
   report: EvidenceAuditReport;
   onInsertStarClaim: (claim: MetricClaim) => void;
   onInsertAllUnbacked: (claims: MetricClaim[]) => void;
-  onJumpToSource: () => void;
+  onJumpToSource: (line: number) => void;
   onOpenEvidenceTab: () => void;
   onClose: () => void;
 }) {
   const summary = formatCoverageSummary(report);
+  const uniqueUnbacked = useMemo(
+    () => dedupeMetricClaims(report.unbacked_claims),
+    [report.unbacked_claims]
+  );
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -1690,16 +1694,16 @@ export function EvidenceAuditModal({
                 所有数字与成果须可在面试中复述背景、统计口径与本人贡献（零编造原则）。
               </div>
             </div>
-            {report.unbacked_claims.length > 1 && (
+            {uniqueUnbacked.length > 1 && (
               <button
                 className="btn primary"
                 style={{ height: 28 }}
                 onClick={() => {
-                  onInsertAllUnbacked(report.unbacked_claims);
+                  onInsertAllUnbacked(uniqueUnbacked);
                   onClose();
                 }}
               >
-                <Plus size={13} /> 批量生成 {report.unbacked_claims.length} 项 STAR 模板
+                <Plus size={13} /> 批量生成 {uniqueUnbacked.length} 项 STAR 模板
               </button>
             )}
           </div>
@@ -1723,7 +1727,7 @@ export function EvidenceAuditModal({
                       className="btn"
                       style={{ height: 24, fontSize: 11.5 }}
                       onClick={() => {
-                        onJumpToSource();
+                        onJumpToSource(p.line);
                         onClose();
                       }}
                     >

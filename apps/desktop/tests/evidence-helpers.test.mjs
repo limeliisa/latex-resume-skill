@@ -36,9 +36,18 @@ test('buildStarClaimTemplate and buildBatchStarTemplates deduplicate by number_k
   assert.match(single, /### \[指标核验：45%\]（第 12 行）/);
   assert.match(single, /统计口径与实测依据/);
 
+  const deduped = helpers.dedupeMetricClaims(claims);
+  assert.equal(deduped.length, 2);
+
   const batch = helpers.buildBatchStarTemplates(claims);
   assert.equal((batch.match(/### \[指标核验：/g) || []).length, 2);
   assert.match(batch, /12k QPS/);
+
+  const sample = '# Name\n- line 2\n- TODO: fix me\n- tail';
+  const range = helpers.lineOffsetRange(sample, 3);
+  assert.equal(sample.slice(range.start, range.end), '- TODO: fix me');
+  const clamped = helpers.lineOffsetRange(sample, 99);
+  assert.equal(sample.slice(clamped.start, clamped.end), '- tail');
 });
 
 test('appendEvidenceBlock joins cleanly without runaway newlines', () => {
