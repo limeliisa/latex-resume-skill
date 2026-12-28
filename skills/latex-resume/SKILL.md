@@ -3,7 +3,7 @@ name: latex-resume
 description: Evidence-based resume writing, JD tailoring, LaTeX typesetting, and PDF/image template reconstruction powered by a lightweight pure-Rust core. Use when reviewing or improving resumes (改简历/润色简历/针对 JD 定制简历/ATS 优化), conducting STAR/XYZ project-background interviews, building verified LaTeX PDF resumes across 20 templates (A4 / US Letter), launching the local visual editor, or recreating editable LaTeX from an uploaded resume screenshot or PDF.
 license: MIT
 metadata:
-  version: "0.9.0"
+  version: "1.0.0"
   runtime: "rust-native"
 ---
 
@@ -21,7 +21,8 @@ Select the workflow that matches the user's request (combine modes when needed):
 | Build PDF/PNG from Markdown resume | **Bundled Build** | [source-format.md](references/source-format.md), [workflow.md](references/workflow.md) | `latex-resume build` | `verification.json` passed + visual PNG review |
 | Choose/switch layout or paper size | **Template Selection** | [templates.md](references/templates.md) | `latex-resume templates` | Single-page (or target) fit + visual review |
 | User wants direct browser or desktop editing | **Visual Editor / Desktop Studio** | [editor.md](references/editor.md) | `latex-resume preview` or **LaTeX Resume Studio** (`apps/desktop/`) | Verified revision export; shared file-first library |
-| Manage multiple resumes, imports, backups, or work docs | **Resume Library & Docs Hub** | [workflow.md](references/workflow.md) | `latex-resume library list/import/tailor/diff-resumes/backup` | File-first local storage (`private/library`) |
+| Manage multiple resumes, imports, health checks, or backups | **Resume Library & Docs Hub** | [workflow.md](references/workflow.md) | `latex-resume library list/import/tailor/diff-resumes/check/backup` | File-first local storage (`private/library`) |
+| Export ATS plain text / HTML or redact PII for safe sharing | **Multi-Format Export & Redaction** | [workflow.md](references/workflow.md) | `latex-resume export` / `redact` | Strict XSS escaping & lint-valid redacted output |
 | Add brand/university/custom SVG or avatar | **Assets & Identity** | [logos.md](references/logos.md), [source-format.md](references/source-format.md) | `latex-resume logos` / `add-logo` | SVG allowlist + SHA-256 + visible text kept |
 | Recreate uploaded PNG/JPG/PDF resume | **Reference Reconstruction** | [reference-reconstruction.md](references/reference-reconstruction.md) | `latex-resume verify --forbid-raster-images` | Independent transcription + side-by-side comparison |
 | Check or install toolchain dependencies | **Environment Bootstrap** | [environment.md](references/environment.md) | `latex-resume doctor` / `setup` | Pure-Rust core + Tectonic/XeLaTeX + static Noto fonts |
@@ -61,9 +62,11 @@ Build the lightweight pure-Rust binary once from the repository root (`cargo bui
 # 2. Scaffold a private workspace
 ./target/release/latex-resume init --dir private/candidate --lang zh --template classic
 
-# 3. Lint, evidence audit, JD/ATS match, and build
+# 3. Lint, evidence audit, JD/ATS match, export, redact, and build
 ./target/release/latex-resume lint --source private/candidate/resume.md --evidence private/candidate/evidence.md
 ./target/release/latex-resume match --source private/candidate/resume.md --jd private/candidate/jd.md
+./target/release/latex-resume export --source private/candidate/resume.md --format html --output output/resume.html
+./target/release/latex-resume redact --source private/candidate/resume.md --mask-name --output output/resume-redacted.md
 ./target/release/latex-resume build \
   --source skills/latex-resume/assets/templates/example-zh.md \
   --template classic --paper a4 --pages 1 \
@@ -72,11 +75,12 @@ Build the lightweight pure-Rust binary once from the repository root (`cargo bui
 # 4. Launch local visual editor (Tiptap + live LaTeX PDF preview)
 ./target/release/latex-resume preview --workspace private/editor
 
-# 5. Manage shared local Resume Library, import/tailor/diff, backup, and reference docs
+# 5. Manage shared local Resume Library, import/tailor/diff, health check, backup, and reference docs
 ./target/release/latex-resume library list --query rust
 ./target/release/latex-resume library import --path /path/to/old-resume.pdf --role "Rust Engineer"
 ./target/release/latex-resume library tailor --from <base-id> --title "分布式系统定制版" --jd /path/to/jd.md
 ./target/release/latex-resume library diff-resumes --left <base-id> --right <tailored-id>
+./target/release/latex-resume library check --strict
 ./target/release/latex-resume library snapshot --id <resume-id> --label "投递前里程碑"
 ./target/release/latex-resume library diff --id <resume-id> --from <snapshot-id> --to current
 ./target/release/latex-resume library backup --output private/library-backup.zip

@@ -152,5 +152,25 @@
   - 根目录 `npm run build && npm test`（22/22）与 `python3 -m unittest discover -s tests -v`（5/5）全部通过，预构建编辑器包无漂移。
 - **三平台持续集成（GitHub Actions）**：
   - 全部 v0.9 特性 PR（#32、#33、#34、#35、#36、#42、#43、#44、#45）均已在 `ubuntu-latest`、`macos-latest`、`windows-latest` 双流水线（`verify.yml` + `desktop.yml`）全绿合入 `main`。
-- **范围说明**：本机未实机启动 Windows / Linux 图形桌面窗口，三平台最终 `v0.9.0` 安装包构建与 SHA-256 校验清单由 `v0.9.0` Tag 触发的云端 `desktop.yml` 发布流水线验证并上传至 GitHub Release。
+- **范围说明**：本机未实机启动 Windows / Linux 图形桌面窗口，三平台最终 `v0.9.0` 安装包构建与 SHA-256 校验清单已由 `v0.9.0` Tag 触发的云端 `desktop.yml`（run `52148305254`）验证并上传至 GitHub Release。
+
+## v1.0.0 — 生产级稳定版：多格式导出、隐私脱敏、交互式证据审计与整库健康体检
+
+验证日期：2026-12-28。本地环境：macOS ARM64、Rust 1.99.1（Workspace MSRV 1.92 / Desktop MSRV 1.94）、Node 22。
+
+- **纯 Rust 核心与 CLI 回归（`crates/core` + `crates/cli`）**：
+  - `cargo clippy --workspace --all-targets -- -D warnings`：0 警告、0 错误。
+  - `cargo test --workspace --locked`：**30/30 全部通过**，在 v0.9 24 项测试基础上新增：
+    - ATS 纯文本与自包含 HTML5 导出、XSS 转义、非法协议拦截、转义括号 URL 与语言探测测试（3 项）；
+    - 离线隐私脱敏（邮箱/中英文手机号/头像/姓名/自定义敏感词、零 PII 回显、脱敏结果通过 `lint_markdown` 合法性校验）测试（2 项）；
+    - 整库批量健康体检（文档篡改 SHA-256 校验、悬挂引用、`delete_resume` 自动清理、非法纸张与缺失头像检测）测试（1 项）。
+  - Rust 依赖升级验证：`roxmltree 0.21.3`、`sha2 0.11.3`、`similar 3.3.0`、`getrandom 0.4.4` 已同步更新根目录与 `apps/desktop/src-tauri` 双 `Cargo.lock`，全部锁定构建通过。
+- **桌面端与前端回归（`apps/desktop` + 根目录浏览器编辑器）**：
+  - `cd apps/desktop && npm test`：**14/14 通过**（`markdownBridge` 3 项、`shortcuts` 3 项、`docsHub` 3 项、`evidenceHelpers` 去重与行偏移定位 3 项、`workspaceUi` 分栏边界与三平台路径脱敏 2 项）。
+  - `cd apps/desktop && npm run build`（`tsc --noEmit && vite build`）：0 类型错误、0 chunk 体积告警。
+  - `cd apps/desktop/src-tauri && cargo clippy --all-targets -- -D warnings && cargo test --locked`：0 警告、**3/3 通过**（含 `write_export_atomic` 原子写入与跨平台覆盖测试）。
+  - 根目录 `npm run build && npm test`（22/22）与 `python3 -m unittest discover -s tests -v`（5/5）全部通过，预构建编辑器包零漂移。
+- **三平台 Node 24 CI（GitHub Actions）**：
+  - 全部 v1.0 特性 PR（#61、#73、#74、#75、#76、#77、#78）均在升级至 Node 24 动作的 `ubuntu-latest`、`macos-latest`、`windows-latest` 双流水线（`verify.yml` + `desktop.yml`）全绿合入 `main`。
+- **范围说明**：本机未实机启动 Windows / Linux 图形桌面窗口，三平台最终 `v1.0.0` 原生安装包与 `SHA256SUMS-desktop.txt` 由 `v1.0.0` Tag 触发的云端 `desktop.yml` 发布流水线生成并上传至 GitHub Release。
 
