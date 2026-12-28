@@ -1,10 +1,11 @@
+use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use latex_resume_core::library::{
     CreateResumeRequest, SaveResumeRequest, TailorResumeRequest, UpdateDocMetaRequest,
-    UpdateResumeMetaRequest, create_resume, create_snapshot, delete_doc, delete_resume,
-    diff_resume_versions, diff_two_resumes, duplicate_resume, ensure_library,
+    UpdateResumeMetaRequest, check_library_health, create_resume, create_snapshot, delete_doc,
+    delete_resume, diff_resume_versions, diff_two_resumes, duplicate_resume, ensure_library,
     export_resume_bundle, get_resume, import_doc_bytes, import_doc_file, list_docs, list_resumes,
     list_snapshots, read_doc_preview, restore_snapshot, save_resume_content, set_active_resume,
     tailor_resume_from_base, update_doc_meta, update_resume_meta, validate_slug,
@@ -307,4 +308,64 @@ fn library_cross_resume_diff_and_tailor_workflow() {
     // Self-diff should be rejected clearly
     let self_err = diff_two_resumes(&root, "starter-zh", "starter-zh").unwrap_err();
     assert!(self_err.contains("itself"), "unexpected error: {self_err}");
+}
+
+#[test]
+fn library_health_check_detects_tampered_doc_dangling_link_and_placeholder() {
+    let tmp = TempGuard(temp_dir("health-check"));
+    let root = tmp.0.join("library");
+    ensure_library(&root, &skill_dir()).unwrap();
+
+    // Clean starter library should pass health check
+    let initial = check_library_health(&root, &skill_dir()).unwrap();
+    assert!(initial.healthy, "unexpected initial issues: {:?}", initial);
+    assert_eq!(initial.total_resumes, 1);
+
+    // Import a valid markdown doc and link it to a non-existent resume ID
+    let doc = import_doc_bytes(
+        &root,
+        "notes.md",
+        b"# Work Notes\n- Shipped v1\n",
+        Some("Work Notes"),
+        "work-doc",
+        "",
+        &[],
+    )
+    .unwrap();
+    update_doc_meta(
+        &root,
+        &doc.id,
+        UpdateDocMetaRequest {
+            linked_resume_ids: Some(vec!["starter-zh".to_string(), "ghost-resume".to_string()]),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    // Corrupt stored doc file on disk to trigger SHA-256 mismatch
+    fs::write(root.join("docs/files").join(&doc.filename), b"tampered").unwrap();
+
+    // Inject a leftover TODO placeholder and unbacked metric into starter-zh
+    let starter = get_resume(&root, "starter-zh").unwrap();
+    save_resume_content(
+        &root,
+        "starter-zh",
+        SaveResumeRequest {
+            source: format!("{}\n- TODO: 补充 97.5% 命中率数据。\n", starter.source.trim_end()),
+            evidence: Some(String::new()),
+            jd: None,
+            auto_snapshot: false,
+            snapshot_label: None,
+        },
+    )
+    .unwrap();
+
+    let after = check_library_health(&root, &skill_dir()).unwrap();
+    assert!(!after.healthy);
+    assert!(after.total_issues >= 3);
+    assert_eq!(after.resumes[0].placeholder_count, 1);
+    assert!(after.resumes[0].unbacked_claim_count >= 1);
+    assert!(after.docs[0].file_exists);
+    assert!(!after.docs[0].sha256_valid);
+    assert_eq!(after.docs[0].dangling_resume_links, vec!["ghost-resume"]);
 }

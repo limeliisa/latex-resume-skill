@@ -17,10 +17,10 @@ use latex_resume::export::{ExportFormat, export_ats_text, export_standalone_html
 use latex_resume::import::{ImportResumeRequest, import_resume_into_library};
 use latex_resume::init::init_workspace;
 use latex_resume::library::{
-    CreateResumeRequest, TailorResumeRequest, create_resume, create_snapshot, delete_doc,
-    diff_resume_versions, diff_two_resumes, duplicate_resume, ensure_library, export_resume_bundle,
-    import_doc_file, list_docs, list_resumes, list_snapshots, restore_snapshot,
-    tailor_resume_from_base,
+    CreateResumeRequest, TailorResumeRequest, check_library_health, create_resume, create_snapshot,
+    delete_doc, diff_resume_versions, diff_two_resumes, duplicate_resume, ensure_library,
+    export_resume_bundle, import_doc_file, list_docs, list_resumes, list_snapshots,
+    restore_snapshot, tailor_resume_from_base,
 };
 use latex_resume::logos::{add_custom_logo, known_logo_ids, load_catalogue};
 use latex_resume::markdown::{convert_markdown, lint_markdown};
@@ -450,6 +450,14 @@ enum LibraryAction {
         /// Conflict policy when a resume ID already exists: skip or rename
         #[arg(long, default_value = "skip")]
         strategy: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Batch-audit all resumes and docs in the library (lint, evidence, placeholders, SHA-256, links)
+    Check {
+        /// Also return exit code 2 if any resume has unbacked quantitative claims
+        #[arg(long)]
+        strict: bool,
         #[arg(long)]
         json: bool,
     },
@@ -1206,6 +1214,51 @@ fn run() -> Result<i32, String> {
                         );
                     }
                     Ok(0)
+                }
+                LibraryAction::Check { strict, json } => {
+                    let report = check_library_health(&root, &skill_dir)?;
+                    if json {
+                        println!("{}", serde_json::to_string_pretty(&report).unwrap());
+                    } else {
+                        println!(
+                            "Library Health: {} | resumes {}/{} OK | docs {}/{} OK | issues={} | unbacked_claims={}",
+                            if report.healthy { "HEALTHY" } else { "ISSUES FOUND" },
+                            report.healthy_resumes,
+                            report.total_resumes,
+                            report.healthy_docs,
+                            report.total_docs,
+                            report.total_issues,
+                            report.total_unbacked_claims
+                        );
+                        for r in &report.resumes {
+                            if !r.issues.is_empty() || (strict && r.unbacked_claim_count > 0) {
+                                println!(
+                                    "  [resume:{}] {} (issues={}, unbacked={})",
+                                    r.id,
+                                    r.title,
+                                    r.issues.len(),
+                                    r.unbacked_claim_count
+                                );
+                                for msg in &r.issues {
+                                    println!("    - {msg}");
+                                }
+                            }
+                        }
+                        for d in &report.docs {
+                            if !d.issues.is_empty() {
+                                println!("  [doc:{}] {}", d.id, d.title);
+                                for msg in &d.issues {
+                                    println!("    - {msg}");
+                                }
+                            }
+                        }
+                    }
+                    let strict_fail = strict && report.total_unbacked_claims > 0;
+                    if !report.healthy || strict_fail {
+                        Ok(2)
+                    } else {
+                        Ok(0)
+                    }
                 }
             }
         }

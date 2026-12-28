@@ -19,21 +19,21 @@ hayro-cmap = "0.1"
 hayro-interpret = { version = "0.10", default-features = false, features = ["embed-cmaps"] }
 hayro-syntax = "0.10"
 svg2pdf = { version = "0.13", default-features = false }
-roxmltree = "0.20"
+roxmltree = "0.21"
 kurbo = "0.13"
 png = "0.18"
 zune-jpeg = "0.5"
 skrifa = "0.50"
 read-fonts = "0.47"
-sha2 = "0.10"
-similar = "2.7"
+sha2 = "0.11"
+similar = "3.3"
 tiny_http = "0.12"
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 flate2 = "1.1"
 tar = "0.4"
 zip = { version = "2", default-features = false, features = ["deflate-flate2", "flate2"] }
-getrandom = "0.3"
+getrandom = "0.4"
 
 [profile.release]
 opt-level = "s"
