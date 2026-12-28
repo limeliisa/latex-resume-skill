@@ -65,13 +65,13 @@
   --template quant-research --paper a4 --font-size 10.5 --pages 1
 ```
 
-在可视化编辑器中点击顶部「切换模板」，可按「全部模板 / 金融量化 / 学术研究 / 通用工程」筛选，并在「中文 / English」真实样例缩略图间切换。
+在可视化编辑器或桌面工作台（`LaTeX Resume Studio`）中点击顶部「切换模板」，可按「全部模板 / 金融量化 / 学术研究 / 通用工程」及「全部栏数 / 仅单栏 / 仅双栏」筛选，并直观对比每套模板的强调色点、衬线/无衬线字体、标题/节字号与页边距度量。
 
 ## 新增或修改模板
 
 1. 核对来源与许可证；不引入商业字体或未授权上游类文件。
 2. 在 `skills/latex-resume/assets/templates/registry.json` 中新增或编辑声明式模板配置。
 3. 运行 `./target/release/latex-resume sync-templates` 重新生成所有 `.tex` 文件。
-4. 运行 `cargo test` 及 `python3 scripts/validate-template-collection.py <template-id>`，验证中英文与样式样例均为单页、全文匹配、零告警，并逐页目视检查渲染 PNG 与更新缩略图。
+4. 运行 `cargo test --workspace --locked` 及 `python3 scripts/validate-template-collection.py <template-id>`，验证中英文与样式样例均为单页、全文匹配、零告警，并逐页目视检查渲染 PNG 与更新缩略图。
 
 模板来源、固定提交与完整许可位于 `assets/templates/THIRD_PARTY_NOTICES.md`、`docs/TEMPLATE-RESEARCH-20261025.md` 及 `assets/serif-fonts/`。

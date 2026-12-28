@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
+### Added
+- **纯 Rust 离线 ATS 纯文本与自包含 HTML5 导出器（PR #73）**：新增 `crates/core/src/export.rs` 与 `latex-resume export`，支持逻辑阅读顺序 ATS 纯文本与复用模板配色/字体/边距的独立可打印 HTML5（严格 XSS 转义、`http/https/mailto` 链接白名单、转义括号 URL 支持、中英文 `<html lang>` 自动识别与 CSS Hex 校验）。
+- **桌面端多格式导出与一键复制 ATS 文本（PR #74）**：新增 `render_resume_ats_text`、`export_resume_ats_text`、`export_resume_html`、`export_resume_tex` IPC 与原子写入 `write_export_atomic`，并在 `PreviewPane` 集成紧凑的 `更多导出…` 菜单与一键复制 ATS 文本按钮。
+- **交互式证据台账审计面板与 STAR 模板生成器（PR #75）**：新增 `evidenceHelpers.ts` 单测与 `EvidenceAuditModal`，支持去重批量生成 STAR 核验条目至 `evidence.md` 及从占位符告警精准跳转并高亮源码对应行。
+- **纯 Rust 离线简历隐私脱敏器与桌面端脱敏导出（PR #76）**：新增 `crates/core/src/redact.rs`、`latex-resume redact` 与 `RedactExportModal`，离线隐藏邮箱、手机号、头像、可选页眉姓名与自定义敏感词（零 PII 回显，且输出保持 `lint_markdown` 100% 可编译合法语法）。
+- **桌面工作台交互升级：可拖拽分栏、全屏 PDF 灯箱与环境诊断弹窗（PR #77）**：新增鼠标拖拽 + 键盘 `←`/`→`/`Home` 无障碍分栏调节、全屏高清 PDF 灯箱（`←`/`→`/`Esc`）、以及支持一键复制自动脱敏本机路径用户名报告的 `DoctorDiagnosticsModal`。
+- **整库批量健康体检与兼容 Rust 依赖升级（PR #78）**：新增 `check_library_health` 与 `latex-resume library check [--strict] [--json]`，批量核验全库模板、Lint、纸张、头像文件存在性、证据与占位符、文档 SHA-256 完整性及悬挂关联；升级 `roxmltree 0.21`、`sha2 0.11`、`similar 3.3`、`getrandom 0.4` 并同步双 `Cargo.lock`。
+
+### Changed
+- **CI 现代化与 Dependabot 全仓覆盖（PR #61）**：将 `verify.yml` 与 `desktop.yml` 全面升级至 Node 24 原生动作（`checkout@v7`、`setup-node@v7`、`setup-python@v7`、`upload-artifact@v7`、`download-artifact@v8`），补充 `verify.yml` 并发取消与根 `Cargo.toml`/`Cargo.lock` 桌面端触发路径，并在 `.github/dependabot.yml` 启用桌面端覆盖与 minor/patch 分组聚合。
+- 统一文档与 CLI 帮助中 `jd.md` 文件名，更新 `SECURITY.md`（`1.0.x`）、`THIRD_PARTY_NOTICES.md`、`editor.md`、`SKILL.md`、`README.md` 与 `docs/VALIDATION.md` 并同步全仓 `1.0.0` 版本号与锁文件。
+
+### Fixed
+- 修复 `delete_resume` 删除简历后未从 `docs/index.json` 清理已删 ID 导致悬挂文档关联的问题（PR #78）。
+
 ## [0.9.0] - 2026-12-27
 
 ### Added
@@ -107,7 +124,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - 首个可验证的 LaTeX 简历 Agent Skill，支持中英文 Markdown 编译、全文逐字校验、字形越界检查与逐页 PNG 渲染。
 
-[Unreleased]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/passionworkeer/latex-resume-skill/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/passionworkeer/latex-resume-skill/compare/v0.6.2...v0.7.0

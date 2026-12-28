@@ -32,12 +32,15 @@ Run static pre-flight checks first to catch syntax errors, unknown logo IDs, lef
   --template classic
 ```
 
-When targeting a specific job description, score bilingual keyword coverage and quantified-bullet density offline (pass `--fail-under <score>` for CI gating), and clone tailored variants or back up the entire shared library with SHA-256 verification:
+When targeting a specific job description, score bilingual keyword coverage and quantified-bullet density offline (pass `--fail-under <score>` for CI gating), export ATS plain text or standalone HTML5, redact PII before sharing, or audit and back up the entire shared library with SHA-256 verification:
 
 ```sh
 ./target/release/latex-resume match --source private/candidate/resume.md --jd private/candidate/jd.md
+./target/release/latex-resume export --source private/candidate/resume.md --format html --output output/resume.html
+./target/release/latex-resume redact --source private/candidate/resume.md --mask-name --output output/resume-redacted.md
 ./target/release/latex-resume library tailor --from <base-id> --title "目标岗位定制版" --jd private/candidate/jd.md
 ./target/release/latex-resume library diff-resumes --left <base-id> --right <tailored-id>
+./target/release/latex-resume library check --strict
 ./target/release/latex-resume library backup --output private/library-backup.zip
 ```
 

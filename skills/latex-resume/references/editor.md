@@ -47,10 +47,12 @@
 
 前端源码位于仓库 `frontend/`；修改后在仓库根目录运行 `npm ci && npm run build && npm test`，将更新后的 `skills/latex-resume/assets/editor/bundle.js`、`bundle.css` 和 `THIRD_PARTY_NOTICES.md` 一并提交。
 
-## 桌面工作台（LaTeX Resume Studio，v0.8+）
+## 桌面工作台（LaTeX Resume Studio，v0.8–v1.0）
 
 如果希望脱离浏览器、长期管理多岗位版本简历与个人工作文档，推荐使用基于 Tauri v2 + Rust 的跨平台桌面应用 **`LaTeX Resume Studio`**（源码位于 `apps/desktop/`，macOS `.dmg` / Windows `.exe` & `.msi` / Linux `.deb` 原生安装包见 GitHub Releases）：
 
-- **选型建议**：临时在 CLI / Agent 会话中单份简历可视化微调时使用 `latex-resume preview`；需要多简历管理、历史快照 Diff 回滚与个人资料文档中心时使用桌面工作台。
-- **共享本地简历库**：桌面端默认读写 `private/library`（或用户自定义目录），与 `latex-resume library` CLI 子命令及 Agent Skill 共享完全一致的目录结构（`resumes/<id>/{meta.json,resume.md,evidence.md,jd.md,snapshots/,build/}` 与 `docs/`），零本地 HTTP 端口。
-- **全局快捷键**：`Cmd/Ctrl+S` 立即保存并触发 LaTeX 预览，`Cmd/Ctrl+Shift+S` 创建带时间戳的手动里程碑快照，`Cmd/Ctrl+K` 呼出键盘快速切简历面板，`Esc` 关闭当前弹窗；点击顶部标题胶囊可直接编辑名称、目标岗位、公司与标签。
+- **选型建议**：临时在 CLI / Agent 会话中单份简历可视化微调时使用 `latex-resume preview`；需要多简历管理、实时 ATS 匹配、历史快照与跨简历 Diff、个人资料文档中心、隐私脱敏及多格式导出时使用桌面工作台。
+- **共享本地简历库与整库备份**：桌面端默认读写 `private/library`（或用户自定义目录），与 `latex-resume library` CLI 子命令及 Agent Skill 共享完全一致的目录结构（`resumes/<id>/{meta.json,resume.md,evidence.md,jd.md,snapshots/,build/}` 与 `docs/`），零本地 HTTP 端口；偏好设置弹窗支持浅色 / 深色 / 跟随系统主题与 SHA-256 校验整库 ZIP 备份恢复。
+- **实时 ATS、证据审计与多格式导出**：右栏集成离线双语 ATS 匹配仪表盘与一键复制 ATS 纯文本；支持 PDF、独立可打印 HTML、ATS 纯文本、可编辑 `.tex`、隐私脱敏副本（`.md`）与完整 ZIP 归档原子导出；底部状态栏点击「证据核验 / 待确认占位」可打开交互式 `EvidenceAuditModal`，一键生成去重 STAR 核验条目或精准跳转占位符所在行。
+- **可拖拽分栏、全屏灯箱与环境诊断**：编辑区与 PDF 预览区之间支持鼠标拖拽及键盘 `←`/`→`/`Home` 调节宽度（自动记忆）；点击渲染页可进入全屏高清灯箱（`←`/`→` 翻页、`Esc` 关闭）；点击顶部引擎状态胶囊可打开 `Doctor` 诊断弹窗并复制已自动脱敏本机用户名的环境报告。
+- **全局快捷键**：`Cmd/Ctrl+S` 立即保存并触发 LaTeX 预览，`Cmd/Ctrl+Shift+S` 创建带时间戳的手动里程碑快照，`Cmd/Ctrl+K` 呼出键盘快速切简历/导入面板，`Esc` 关闭当前弹窗；点击顶部标题胶囊可直接编辑名称、目标岗位、公司与标签。
