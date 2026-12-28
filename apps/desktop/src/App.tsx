@@ -626,6 +626,7 @@ export default function App() {
 
   const handleExportBundle = async () => {
     if (!activeResume || !isTauriRuntime()) return;
+    await flushPendingSave();
     const dest = await saveDialog({
       defaultPath: `${activeResume.meta.id}-bundle.zip`,
       filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
@@ -636,6 +637,68 @@ export default function App() {
       flash('ok', `完整归档已导出至 ${dest}`);
     } catch (err) {
       flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleExportHtml = async () => {
+    if (!activeResume || !isTauriRuntime()) return;
+    await flushPendingSave();
+    const dest = await saveDialog({
+      defaultPath: `${activeResume.meta.id}.html`,
+      filters: [{ name: 'HTML Document', extensions: ['html'] }],
+    });
+    if (!dest) return;
+    try {
+      await desktopApi.exportHtml(activeResume.meta.id, dest);
+      flash('ok', `独立 HTML 已导出至 ${dest}`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleExportAtsText = async () => {
+    if (!activeResume || !isTauriRuntime()) return;
+    await flushPendingSave();
+    const dest = await saveDialog({
+      defaultPath: `${activeResume.meta.id}-ats.txt`,
+      filters: [{ name: 'ATS Plain Text', extensions: ['txt'] }],
+    });
+    if (!dest) return;
+    try {
+      await desktopApi.exportAtsText(activeResume.meta.id, dest);
+      flash('ok', `ATS 纯文本已导出至 ${dest}`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleExportTex = async () => {
+    if (!activeResume || !isTauriRuntime()) return;
+    await flushPendingSave();
+    const dest = await saveDialog({
+      defaultPath: `${activeResume.meta.id}.tex`,
+      filters: [{ name: 'LaTeX Source', extensions: ['tex'] }],
+    });
+    if (!dest) return;
+    try {
+      await desktopApi.exportTex(activeResume.meta.id, dest);
+      flash('ok', `可编辑 LaTeX 源码已导出至 ${dest}`);
+    } catch (err) {
+      flash('danger', err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleCopyAtsText = async () => {
+    if (!navigator.clipboard) {
+      flash('danger', '当前环境不支持自动写入剪贴板');
+      return;
+    }
+    try {
+      const text = isTauriRuntime() ? await desktopApi.renderAtsText(source) : source;
+      await navigator.clipboard.writeText(text);
+      flash('ok', `已复制 ATS 纯文本（${text.length} 字符，可直接粘贴至网申系统）`);
+    } catch (err) {
+      flash('danger', `复制 ATS 纯文本失败：${err instanceof Error ? err.message : String(err)}`);
     }
   };
 
@@ -1276,7 +1339,11 @@ export default function App() {
           onRunSetup={handleRunSetup}
           settingUp={settingUp}
           onExportPdf={handleExportPdf}
+          onExportHtml={handleExportHtml}
+          onExportAtsText={handleExportAtsText}
+          onExportTex={handleExportTex}
           onExportBundle={handleExportBundle}
+          onCopyAtsText={() => void handleCopyAtsText()}
           onEditJd={() => setDocTab('jd')}
           onCopyKeyword={(term) => {
             if (!navigator.clipboard) {

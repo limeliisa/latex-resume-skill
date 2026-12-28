@@ -14,6 +14,7 @@ use latex_resume_core::backup::{
 };
 use latex_resume_core::build::EngineChoice;
 use latex_resume_core::evidence::{EvidenceAuditReport, audit_evidence_claims};
+use latex_resume_core::export::{export_ats_text, export_standalone_html};
 use latex_resume_core::import::{
     ImportResumeRequest, ImportResumeResult, import_resume_into_library,
 };
@@ -29,7 +30,7 @@ use latex_resume_core::library::{
 use latex_resume_core::logos::{
     add_custom_logo, known_logo_ids, load_catalogue, resolve_logo_path, svg_aspect_ratio,
 };
-use latex_resume_core::markdown::{LintReport, lint_markdown};
+use latex_resume_core::markdown::{LintReport, convert_markdown, lint_markdown};
 use latex_resume_core::setup::{DoctorReport, diagnose, ensure_engine, ensure_fonts};
 use latex_resume_core::skill::resolve_skill_dir;
 use latex_resume_core::templates::{PaperSize, TemplateApiItem, get_template, load_registry};
@@ -632,6 +633,65 @@ fn export_library_bundle(
 }
 
 #[tauri::command]
+fn render_resume_ats_text(source: String) -> String {
+    export_ats_text(&source)
+}
+
+#[tauri::command]
+fn export_resume_ats_text(
+    state: State<'_, AppState>,
+    id: String,
+    dest_path: String,
+) -> Result<String, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    let detail = get_resume(&rt.library_root, &id)?;
+    let txt = export_ats_text(&detail.source);
+    fs::write(&dest_path, txt.as_bytes())
+        .map_err(|e| format!("Failed exporting ATS text to {dest_path}: {e}"))?;
+    Ok(dest_path)
+}
+
+#[tauri::command]
+fn export_resume_html(
+    state: State<'_, AppState>,
+    id: String,
+    dest_path: String,
+) -> Result<String, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    let detail = get_resume(&rt.library_root, &id)?;
+    let spec = get_template(&rt.skill_dir, &detail.meta.template_id)?;
+    let paper = PaperSize::parse(&detail.meta.paper).unwrap_or(PaperSize::A4);
+    let html = export_standalone_html(&detail.source, &spec, paper);
+    fs::write(&dest_path, html.as_bytes())
+        .map_err(|e| format!("Failed exporting HTML to {dest_path}: {e}"))?;
+    Ok(dest_path)
+}
+
+#[tauri::command]
+fn export_resume_tex(
+    state: State<'_, AppState>,
+    id: String,
+    dest_path: String,
+) -> Result<String, String> {
+    let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
+    let detail = get_resume(&rt.library_root, &id)?;
+    let spec = get_template(&rt.skill_dir, &detail.meta.template_id)?;
+    let paper = PaperSize::parse(&detail.meta.paper).unwrap_or(PaperSize::A4);
+    let known_logos = known_logo_ids(&rt.skill_dir)?;
+    let converted = convert_markdown(
+        &detail.source,
+        &spec,
+        detail.meta.font_size,
+        paper,
+        detail.meta.avatar.as_deref(),
+        &known_logos,
+    )?;
+    fs::write(&dest_path, converted.tex.as_bytes())
+        .map_err(|e| format!("Failed exporting LaTeX source to {dest_path}: {e}"))?;
+    Ok(dest_path)
+}
+
+#[tauri::command]
 fn list_library_docs(state: State<'_, AppState>) -> Result<Vec<LibraryDoc>, String> {
     let rt = state.runtime.lock().map_err(|_| "State poisoned")?.clone();
     list_docs(&rt.library_root)
@@ -836,6 +896,10 @@ pub fn run() {
             set_library_resume_avatar,
             export_resume_pdf,
             export_library_bundle,
+            render_resume_ats_text,
+            export_resume_ats_text,
+            export_resume_html,
+            export_resume_tex,
             list_library_docs,
             import_library_doc,
             import_library_doc_base64,
