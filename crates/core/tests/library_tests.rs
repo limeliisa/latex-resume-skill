@@ -368,4 +368,40 @@ fn library_health_check_detects_tampered_doc_dangling_link_and_placeholder() {
     assert!(after.docs[0].file_exists);
     assert!(!after.docs[0].sha256_valid);
     assert_eq!(after.docs[0].dangling_resume_links, vec!["ghost-resume"]);
+
+    // Verify delete_resume prunes linked_resume_ids from docs/index.json cleanly
+    let dup = duplicate_resume(&root, "starter-zh", Some("Temp Resume")).unwrap();
+    update_doc_meta(
+        &root,
+        &doc.id,
+        UpdateDocMetaRequest {
+            linked_resume_ids: Some(vec!["starter-zh".to_string(), dup.meta.id.clone()]),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    delete_resume(&root, &dup.meta.id).unwrap();
+    let refreshed_docs = list_docs(&root).unwrap();
+    assert_eq!(refreshed_docs[0].linked_resume_ids, vec!["starter-zh"]);
+
+    // Verify missing declared avatar & invalid paper are reported by check_library_health
+    let meta_path = root.join("resumes/starter-zh/meta.json");
+    let mut meta_val: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&meta_path).unwrap()).unwrap();
+    meta_val["paper"] = serde_json::json!("tabloid");
+    meta_val["avatar"] = serde_json::json!("missing-photo.png");
+    fs::write(&meta_path, serde_json::to_string_pretty(&meta_val).unwrap()).unwrap();
+    let meta_check = check_library_health(&root, &skill_dir()).unwrap();
+    assert!(
+        meta_check.resumes[0]
+            .issues
+            .iter()
+            .any(|s| s.contains("Invalid paper"))
+    );
+    assert!(
+        meta_check.resumes[0]
+            .issues
+            .iter()
+            .any(|s| s.contains("missing-photo.png"))
+    );
 }

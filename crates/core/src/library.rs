@@ -842,6 +842,19 @@ pub fn delete_resume(library_root: &Path, id: &str) -> Result<(), String> {
         updated_at: now_iso8601_utc(),
     };
     let _ = atomic_write_json(&cfg_path, &cfg);
+    if let Ok(mut docs) = list_docs(library_root) {
+        let mut changed = false;
+        for doc in &mut docs {
+            let before = doc.linked_resume_ids.len();
+            doc.linked_resume_ids.retain(|rid| rid != &slug);
+            if doc.linked_resume_ids.len() != before {
+                changed = true;
+            }
+        }
+        if changed {
+            let _ = save_docs_index(library_root, &docs);
+        }
+    }
     Ok(())
 }
 
@@ -1661,9 +1674,24 @@ pub fn check_library_health(
 
         let tpl_res = get_template(skill_dir, &detail.meta.template_id);
         let template_valid = tpl_res.is_ok();
+        let paper = match PaperSize::parse(&detail.meta.paper) {
+            Ok(p) => p,
+            Err(err) => {
+                issues.push(format!("Invalid paper setting '{}': {err}", detail.meta.paper));
+                PaperSize::A4
+            }
+        };
+        if let Some(ref avatar_name) = detail.meta.avatar {
+            let trimmed = avatar_name.trim();
+            if !trimmed.is_empty()
+                && let Ok(rdir) = resume_dir(library_root, &detail.meta.id)
+                && !rdir.join(trimmed).is_file()
+            {
+                issues.push(format!("Declared avatar file missing: {trimmed}"));
+            }
+        }
         let (lint_valid, lint_errors, lint_warnings) = match tpl_res {
             Ok(spec) => {
-                let paper = PaperSize::parse(&detail.meta.paper).unwrap_or(PaperSize::A4);
                 let rep = lint_markdown(
                     &detail.source,
                     &spec,
