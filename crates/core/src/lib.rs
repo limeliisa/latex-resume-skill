@@ -9,6 +9,7 @@ pub mod init;
 pub mod library;
 pub mod logos;
 pub mod markdown;
+pub mod redact;
 pub mod setup;
 pub mod skill;
 pub mod templates;

@@ -24,6 +24,8 @@ import {
   type ImportResumeRequest,
   type LogoApiItem,
   type MetricClaim,
+  type RedactionOptions,
+  type RedactionReport,
   type ResumeMeta,
   type TemplateApiItem,
 } from '../lib/tauri';
@@ -1806,6 +1808,179 @@ export function EvidenceAuditModal({
           </button>
           <button className="btn primary" onClick={onClose}>
             关闭
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RedactExportModal({
+  resumeId,
+  source,
+  onCopyRedacted,
+  onExportRedacted,
+  onClose,
+}: {
+  resumeId: string;
+  source: string;
+  onCopyRedacted: (text: string) => void;
+  onExportRedacted: (content: string, destPath: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [maskName, setMaskName] = useState(true);
+  const [maskAvatar, setMaskAvatar] = useState(true);
+  const [maskEmails, setMaskEmails] = useState(true);
+  const [maskPhones, setMaskPhones] = useState(true);
+  const [customRaw, setCustomRaw] = useState('');
+  const [report, setReport] = useState<RedactionReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const opts: RedactionOptions = {
+      mask_name: maskName,
+      mask_avatar: maskAvatar,
+      mask_emails: maskEmails,
+      mask_phones: maskPhones,
+      custom_terms: parseTagInput(customRaw),
+    };
+    if (!isTauriRuntime()) {
+      setReport({
+        redacted_markdown: source,
+        name_redacted: false,
+        avatar_removed: false,
+        emails_redacted: 0,
+        phones_redacted: 0,
+        custom_redactions: 0,
+        total_redactions: 0,
+      });
+      return;
+    }
+    void desktopApi.previewRedacted(source, opts).then((res) => {
+      if (alive) setReport(res);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [source, maskName, maskAvatar, maskEmails, maskPhones, customRaw]);
+
+  const handleSave = async () => {
+    if (!report || !isTauriRuntime() || busy) return;
+    const dest = await saveDialog({
+      defaultPath: `${resumeId}-redacted.md`,
+      filters: [{ name: 'Redacted Markdown', extensions: ['md'] }],
+    });
+    if (!dest) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onExportRedacted(report.redacted_markdown, dest);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <ShieldCheck size={16} /> 隐私脱敏副本导出（离线纯 Rust 处理）
+          </h3>
+          <button className="btn ghost icon-only" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {error && (
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: 6,
+                background: 'var(--danger-soft)',
+                border: '1px solid rgba(185, 28, 28, 0.3)',
+                color: 'var(--danger)',
+                fontSize: 12,
+              }}
+            >
+              导出失败：{error}
+            </div>
+          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12.5 }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+              <input type="checkbox" checked={maskName} onChange={(e) => setMaskName(e.target.checked)} />
+              隐藏页眉姓名
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+              <input type="checkbox" checked={maskAvatar} onChange={(e) => setMaskAvatar(e.target.checked)} />
+              移除头像引用
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+              <input type="checkbox" checked={maskEmails} onChange={(e) => setMaskEmails(e.target.checked)} />
+              隐藏邮箱
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+              <input type="checkbox" checked={maskPhones} onChange={(e) => setMaskPhones(e.target.checked)} />
+              隐藏手机号
+            </label>
+          </div>
+
+          <div className="form-field">
+            <label>自定义敏感词（逗号分隔，如原公司名、导师姓名、内部项目代号）</label>
+            <input
+              className="input"
+              placeholder="例如：星辰科技, 内部项目X"
+              value={customRaw}
+              onChange={(e) => setCustomRaw(e.target.value)}
+            />
+          </div>
+
+          {report && (
+            <>
+              <div className="tag-row">
+                <span className="mini-tag">共脱敏 {report.total_redactions} 处</span>
+                <span className="mini-tag">邮箱 {report.emails_redacted}</span>
+                <span className="mini-tag">手机 {report.phones_redacted}</span>
+                <span className="mini-tag">自定义 {report.custom_redactions}</span>
+                {report.name_redacted && <span className="mini-tag">已隐藏姓名</span>}
+                {report.avatar_removed && <span className="mini-tag">已移除头像</span>}
+              </div>
+              <pre
+                style={{
+                  margin: 0,
+                  padding: 12,
+                  background: 'var(--surface-subtle)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 6,
+                  whiteSpace: 'pre-wrap',
+                  fontSize: 12,
+                  maxHeight: '38vh',
+                  overflow: 'auto',
+                }}
+              >
+                {report.redacted_markdown}
+              </pre>
+            </>
+          )}
+        </div>
+        <div className="modal-foot">
+          <button className="btn" onClick={onClose}>
+            取消
+          </button>
+          <button
+            className="btn"
+            disabled={!report}
+            onClick={() => report && onCopyRedacted(report.redacted_markdown)}
+          >
+            复制脱敏文本
+          </button>
+          <button className="btn primary" disabled={!report || busy} onClick={() => void handleSave()}>
+            <Download size={13} /> {busy ? '导出中...' : '导出脱敏 .md'}
           </button>
         </div>
       </div>

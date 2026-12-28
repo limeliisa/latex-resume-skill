@@ -31,6 +31,7 @@ use latex_resume_core::logos::{
     add_custom_logo, known_logo_ids, load_catalogue, resolve_logo_path, svg_aspect_ratio,
 };
 use latex_resume_core::markdown::{LintReport, convert_markdown, lint_markdown};
+use latex_resume_core::redact::{RedactionOptions, RedactionReport, redact_resume_markdown};
 use latex_resume_core::setup::{DoctorReport, diagnose, ensure_engine, ensure_fonts};
 use latex_resume_core::skill::resolve_skill_dir;
 use latex_resume_core::templates::{PaperSize, TemplateApiItem, get_template, load_registry};
@@ -663,6 +664,16 @@ fn write_export_atomic(dest_path: &str, bytes: &[u8]) -> Result<String, String> 
 }
 
 #[tauri::command]
+fn preview_redacted_resume(source: String, options: RedactionOptions) -> RedactionReport {
+    redact_resume_markdown(&source, &options)
+}
+
+#[tauri::command]
+fn export_redacted_markdown(content: String, dest_path: String) -> Result<String, String> {
+    write_export_atomic(&dest_path, content.as_bytes())
+}
+
+#[tauri::command]
 fn render_resume_ats_text(source: String) -> String {
     export_ats_text(&source)
 }
@@ -920,6 +931,8 @@ pub fn run() {
             set_library_resume_avatar,
             export_resume_pdf,
             export_library_bundle,
+            preview_redacted_resume,
+            export_redacted_markdown,
             render_resume_ats_text,
             export_resume_ats_text,
             export_resume_html,
