@@ -20,13 +20,16 @@ import {
   type DesktopPreferences,
   type DiffResult,
   type DocPreview,
+  type EvidenceAuditReport,
   type ImportResumeRequest,
   type LogoApiItem,
+  type MetricClaim,
   type ResumeMeta,
   type TemplateApiItem,
 } from '../lib/tauri';
 import { filterResumesByQuery, parseTagInput } from '../lib/shortcuts';
 import { extractDocSegments, formatCitationMarkdown } from '../lib/docsHub';
+import { dedupeMetricClaims, formatCoverageSummary } from '../lib/evidenceHelpers';
 
 export function NewResumeModal({
   templates,
@@ -1621,6 +1624,188 @@ export function SettingsModal({
           </button>
           <button className="btn primary" disabled={busy} onClick={() => void handleSave()}>
             保存偏好设置
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function EvidenceAuditModal({
+  report,
+  onInsertStarClaim,
+  onInsertAllUnbacked,
+  onJumpToSource,
+  onOpenEvidenceTab,
+  onClose,
+}: {
+  report: EvidenceAuditReport;
+  onInsertStarClaim: (claim: MetricClaim) => void;
+  onInsertAllUnbacked: (claims: MetricClaim[]) => void;
+  onJumpToSource: (line: number) => void;
+  onOpenEvidenceTab: () => void;
+  onClose: () => void;
+}) {
+  const summary = formatCoverageSummary(report);
+  const uniqueUnbacked = useMemo(
+    () => dedupeMetricClaims(report.unbacked_claims),
+    [report.unbacked_claims]
+  );
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <h3 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <ShieldCheck size={16} /> 证据台账核验与占位符审计
+          </h3>
+          <button className="btn ghost icon-only" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border)',
+              background: 'var(--surface-subtle)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <strong
+                style={{
+                  color:
+                    summary.tone === 'ok'
+                      ? 'var(--ok)'
+                      : summary.tone === 'warn'
+                        ? 'var(--warn)'
+                        : 'var(--danger)',
+                }}
+              >
+                {summary.label}
+              </strong>
+              <div className="card-item-sub" style={{ marginTop: 2 }}>
+                所有数字与成果须可在面试中复述背景、统计口径与本人贡献（零编造原则）。
+              </div>
+            </div>
+            {uniqueUnbacked.length > 1 && (
+              <button
+                className="btn primary"
+                style={{ height: 28 }}
+                onClick={() => {
+                  onInsertAllUnbacked(uniqueUnbacked);
+                  onClose();
+                }}
+              >
+                <Plus size={13} /> 批量生成 {uniqueUnbacked.length} 项 STAR 模板
+              </button>
+            )}
+          </div>
+
+          {report.placeholders.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <strong style={{ fontSize: 12.5, color: 'var(--danger)' }}>
+                待确认占位符（{report.placeholders.length} 处）— 投递前请务必替换或删除
+              </strong>
+              {report.placeholders.map((p, idx) => (
+                <div
+                  key={`${p.line}-${p.marker}-${idx}`}
+                  className="card-item"
+                  style={{ cursor: 'default' }}
+                >
+                  <div className="card-item-head">
+                    <span className="mini-tag" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                      L{p.line} · {p.marker}
+                    </span>
+                    <button
+                      className="btn"
+                      style={{ height: 24, fontSize: 11.5 }}
+                      onClick={() => {
+                        onJumpToSource(p.line);
+                        onClose();
+                      }}
+                    >
+                      前往源码修改
+                    </button>
+                  </div>
+                  <div className="card-item-sub">{p.context}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <strong style={{ fontSize: 12.5, color: report.unbacked_claims.length > 0 ? 'var(--warn)' : 'var(--ok)' }}>
+              待补充依据的量化指标（{report.unbacked_claims.length}）
+            </strong>
+            {report.unbacked_claims.length === 0 ? (
+              <div className="card-item-sub">当前所有量化指标均已在 STAR 证据台账中找到对应记录。</div>
+            ) : (
+              report.unbacked_claims.map((claim, idx) => (
+                <div
+                  key={`${claim.line}-${claim.metric}-${idx}`}
+                  className="card-item"
+                  style={{ cursor: 'default' }}
+                >
+                  <div className="card-item-head">
+                    <span className="mini-tag" style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}>
+                      L{claim.line} · {claim.metric}
+                    </span>
+                    <button
+                      className="btn"
+                      style={{ height: 24, fontSize: 11.5 }}
+                      onClick={() => {
+                        onInsertStarClaim(claim);
+                        onClose();
+                      }}
+                    >
+                      <Plus size={12} /> 生成 STAR 证据条目
+                    </button>
+                  </div>
+                  <div className="card-item-sub">{claim.context}</div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {report.backed_list.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <strong style={{ fontSize: 12.5, color: 'var(--ok)' }}>
+                已核验指标（{report.backed_list.length}）
+              </strong>
+              <div className="tag-row">
+                {report.backed_list.map((claim, idx) => (
+                  <span
+                    key={`${claim.line}-${claim.metric}-${idx}`}
+                    className="mini-tag"
+                    style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}
+                    title={`L${claim.line}: ${claim.context}`}
+                  >
+                    ✓ {claim.metric} (L{claim.line})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="modal-foot">
+          <button
+            className="btn"
+            onClick={() => {
+              onOpenEvidenceTab();
+              onClose();
+            }}
+          >
+            打开 STAR 证据台账
+          </button>
+          <button className="btn primary" onClick={onClose}>
+            关闭
           </button>
         </div>
       </div>

@@ -46,6 +46,7 @@ import {
   DiffModal,
   DocViewerModal,
   EditMetaModal,
+  EvidenceAuditModal,
   ImportResumeModal,
   LinkModal,
   LogoPickerModal,
@@ -57,6 +58,13 @@ import {
 } from './components/Modals';
 import { classifyShortcut, formatSnapshotLabel } from './lib/shortcuts';
 import { toggleResumeLink } from './lib/docsHub';
+import {
+  appendEvidenceBlock,
+  buildBatchStarTemplates,
+  buildStarClaimTemplate,
+  dedupeMetricClaims,
+  lineOffsetRange,
+} from './lib/evidenceHelpers';
 
 const DEFAULT_SELECTION: SelectionState = {
   bold: false,
@@ -173,6 +181,7 @@ const DEMO_BOOTSTRAP: BootstrapPayload = {
 
 export default function App() {
   const editorRef = useRef<PaperEditorHandle | null>(null);
+  const sourceTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
   const pendingDraftRef = useRef<{
     resumeId: string;
@@ -216,6 +225,7 @@ export default function App() {
   const [showEditMetaModal, setShowEditMetaModal] = useState(false);
   const [showQuickSwitcher, setShowQuickSwitcher] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showEvidenceAuditModal, setShowEvidenceAuditModal] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showLogos, setShowLogos] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
@@ -542,6 +552,7 @@ export default function App() {
       } else if (action === 'close-modals') {
         setShowQuickSwitcher(false);
         setShowSettingsModal(false);
+        setShowEvidenceAuditModal(false);
         setShowEditMetaModal(false);
         setShowImportModal(false);
         setShowNewModal(false);
@@ -1231,6 +1242,7 @@ export default function App() {
 
             {docTab === 'resume' && editMode === 'markdown' && (
               <textarea
+                ref={sourceTextareaRef}
                 className="source-textarea"
                 value={source}
                 onChange={(e) => {
@@ -1284,10 +1296,8 @@ export default function App() {
                 <button
                   className="btn ghost"
                   style={{ height: 22, padding: '0 6px', fontSize: 11.5, color: 'var(--danger)' }}
-                  title={evidenceAudit.placeholders
-                    .map((p) => `L${p.line}: ${p.marker}`)
-                    .join(' · ')}
-                  onClick={() => setDocTab('resume')}
+                  title="点击打开交互式占位符与证据审计面板"
+                  onClick={() => setShowEvidenceAuditModal(true)}
                 >
                   待确认占位 ({evidenceAudit.placeholders.length})
                 </button>
@@ -1302,12 +1312,8 @@ export default function App() {
                     color:
                       evidenceAudit.unbacked_claims.length === 0 ? 'var(--ok)' : 'var(--warn)',
                   }}
-                  title={
-                    evidenceAudit.unbacked_claims.length === 0
-                      ? '全部量化指标已在 STAR 证据台账中记录依据'
-                      : `待补充依据指标：${evidenceAudit.unbacked_claims.map((c) => `${c.metric}(L${c.line})`).join('、')}（点击前往证据台账）`
-                  }
-                  onClick={() => setDocTab('evidence')}
+                  title="点击打开交互式证据核验面板并生成 STAR 核验模板"
+                  onClick={() => setShowEvidenceAuditModal(true)}
                 >
                   证据核验 {evidenceAudit.backed_claims}/{evidenceAudit.total_claims}
                 </button>
@@ -1531,6 +1537,40 @@ export default function App() {
               flash('danger', err instanceof Error ? err.message : String(err));
             }
           }}
+        />
+      )}
+
+      {showEvidenceAuditModal && evidenceAudit && (
+        <EvidenceAuditModal
+          report={evidenceAudit}
+          onInsertStarClaim={(claim) => {
+            const next = appendEvidenceBlock(evidence, buildStarClaimTemplate(claim));
+            setEvidence(next);
+            setDocTab('evidence');
+            scheduleAutoSave(source, next, jd, false);
+            flash('ok', `已为指标 ${claim.metric} 生成 STAR 证据模板`);
+          }}
+          onInsertAllUnbacked={(claims) => {
+            const unique = dedupeMetricClaims(claims);
+            const next = appendEvidenceBlock(evidence, buildBatchStarTemplates(unique));
+            setEvidence(next);
+            setDocTab('evidence');
+            scheduleAutoSave(source, next, jd, false);
+            flash('ok', `已批量生成 ${unique.length} 项待补充指标的 STAR 证据模板`);
+          }}
+          onJumpToSource={(line) => {
+            setDocTab('resume');
+            setEditMode('markdown');
+            const range = lineOffsetRange(source, line);
+            window.requestAnimationFrame(() => {
+              const el = sourceTextareaRef.current;
+              if (!el) return;
+              el.focus();
+              el.setSelectionRange(range.start, range.end);
+            });
+          }}
+          onOpenEvidenceTab={() => setDocTab('evidence')}
+          onClose={() => setShowEvidenceAuditModal(false)}
         />
       )}
 
