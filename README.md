@@ -15,7 +15,7 @@
 面向不想强依赖浏览器、且需要长期管理多岗位版本简历与个人工作资料的用户，`apps/desktop/` 提供了基于 **Tauri v2 + Rust** 的轻量跨平台桌面应用（Windows / macOS / Linux 原生安装包见 [GitHub Releases](https://github.com/passionworkeer/latex-resume-skill/releases)）：
 
 - **轻量秒开、零本地 HTTP 端口**：桌面端直接通过 Tauri IPC 调用 `latex-resume-core`（macOS `.dmg` 约 8.4 MiB、Windows NSIS 约 5.9 MiB / MSI 约 8.1 MiB、Linux `.deb` 约 8.5 MiB），内置 20 套模板与 43 枚图标资源。
-- **文件优先的本地简历库、跨简历 Diff 与岗位定制**：每份简历以人类可读目录保存 `resume.md`、`evidence.md`、`jd.txt`、`meta.json` 与不可变快照 `snapshots/`，支持 SHA-256 去重快照、版本回滚（自动留存 `pre_restore` 备份）、**任意两份简历行级对比 Diff（支持仅看变更行）**，以及**一键基于底稿克隆定制岗位版（自动保留底稿与证据台账并附带目标 JD）**。
+- **文件优先的本地简历库、跨简历 Diff 与岗位定制**：每份简历以人类可读目录保存 `resume.md`、`evidence.md`、`jd.md`、`meta.json` 与不可变快照 `snapshots/`，支持 SHA-256 去重快照、版本回滚（自动留存 `pre_restore` 备份）、**任意两份简历行级对比 Diff（支持仅看变更行）**，以及**一键基于底稿克隆定制岗位版（自动保留底稿与证据台账并附带目标 JD）**。
 - **离线中英双语 ATS / JD 匹配与证据核验**：纯 Rust 离线计算关键词覆盖率、量化指标占比、缺失高权关键词与一键复制，同时交叉核验简历量化数字是否已在 `evidence.md` 记录依据并拦截未替换占位符（`[待确认]` / `TODO`）。
 - **旧简历导入与 SHA-256 整库备份**：支持从已有 `.md`、文本型 `.pdf`（纯 Rust `hayro` 文本抽取并自动归档原件）及旧版工作区目录一键迁移入库；支持带 `manifest.json` SHA-256 逐文件校验与防 Zip-Slip 的整库备份/无损恢复（`skip` / `rename` 冲突策略）。
 - **个人资料中心双向关联与精选引用**：支持拖拽导入原始简历 PDF、项目复盘、目标 JD 与矢量素材，支持全文/标签筛选、简历-资料双向关联徽标、内联备注/标签编辑，以及在文档预览弹窗按段落勾选精选摘录直接追加至 `evidence.md`。
@@ -117,7 +117,7 @@ Windows PowerShell 将 `./target/release/latex-resume` 替换为 `.\target\relea
 - `latex-resume setup`：按 SHA-256 下载校验 Tectonic 并在纯 Rust 中生成静态 Regular/Bold Noto 字体（修复标点 ToUnicode 映射）。
 - `latex-resume init --dir private/my-resume --lang zh --template classic`：初始化私有工作区（含 `resume.md`、`evidence.md` 与 `editor-settings.json`）。
 - `latex-resume lint --source <md> [--evidence <evidence.md>] [--strict-evidence]`：毫秒级静态语法、图标、占位符、字数密度与 STAR 证据台账数字交叉核验。
-- `latex-resume match --source <md> [--jd <jd.txt>] [--json] [--fail-under <score>]`：纯 Rust 离线中英双语 ATS / JD 关键词匹配、量化比例评分与 CI 阈值门禁。
+- `latex-resume match --source <md> [--jd <jd.md>] [--json] [--fail-under <score>]`：纯 Rust 离线中英双语 ATS / JD 关键词匹配、量化比例评分与 CI 阈值门禁。
 - `latex-resume build --source <md> --output <dir> [--template <id>] [--paper a4|letter] [--avatar <img|pdf>]`：完整构建、验证并渲染逐页 PNG。
 - `latex-resume verify --pdf <pdf> --expected <txt> --log <log> [--render <prefix>] [--forbid-raster-images]`：独立验证自定义 LaTeX PDF。
 - `latex-resume preview --workspace private/editor`：启动本机可视化编辑器。

@@ -325,7 +325,7 @@ enum LibraryAction {
         role: String,
         #[arg(long, default_value = "")]
         company: String,
-        /// Optional path to a Job Description (.txt/.md) file to seed jd.txt
+        /// Optional path to a Job Description (.md/.txt) file to seed jd.md
         #[arg(long)]
         jd: Option<PathBuf>,
         /// Optional additional tags (may be passed multiple times)

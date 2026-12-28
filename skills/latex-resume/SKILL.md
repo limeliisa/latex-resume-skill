@@ -63,7 +63,7 @@ Build the lightweight pure-Rust binary once from the repository root (`cargo bui
 
 # 3. Lint, evidence audit, JD/ATS match, and build
 ./target/release/latex-resume lint --source private/candidate/resume.md --evidence private/candidate/evidence.md
-./target/release/latex-resume match --source private/candidate/resume.md --jd private/candidate/jd.txt
+./target/release/latex-resume match --source private/candidate/resume.md --jd private/candidate/jd.md
 ./target/release/latex-resume build \
   --source skills/latex-resume/assets/templates/example-zh.md \
   --template classic --paper a4 --pages 1 \
@@ -75,7 +75,7 @@ Build the lightweight pure-Rust binary once from the repository root (`cargo bui
 # 5. Manage shared local Resume Library, import/tailor/diff, backup, and reference docs
 ./target/release/latex-resume library list --query rust
 ./target/release/latex-resume library import --path /path/to/old-resume.pdf --role "Rust Engineer"
-./target/release/latex-resume library tailor --from <base-id> --title "分布式系统定制版" --jd /path/to/jd.txt
+./target/release/latex-resume library tailor --from <base-id> --title "分布式系统定制版" --jd /path/to/jd.md
 ./target/release/latex-resume library diff-resumes --left <base-id> --right <tailored-id>
 ./target/release/latex-resume library snapshot --id <resume-id> --label "投递前里程碑"
 ./target/release/latex-resume library diff --id <resume-id> --from <snapshot-id> --to current
