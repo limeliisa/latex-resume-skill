@@ -1405,10 +1405,27 @@ export default function App() {
         <div
           className={`split-resizer ${resizingSplit ? 'dragging' : ''}`}
           role="separator"
+          tabIndex={0}
+          aria-label="调整编辑区与预览区宽度"
           aria-orientation="vertical"
-          title="拖拽调整编辑区与预览区宽度（双击复位 50/50）"
+          aria-valuemin={32}
+          aria-valuemax={68}
+          aria-valuenow={Math.round(splitRatio * 100)}
+          title="拖拽或按 ←/→ 调整编辑区与预览区宽度（双击或 Home 复位 50/50）"
           onMouseDown={() => setResizingSplit(true)}
           onDoubleClick={() => setSplitRatio(DEFAULT_SPLIT_RATIO)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              setSplitRatio((r) => clampSplitRatio(r - 0.03));
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              setSplitRatio((r) => clampSplitRatio(r + 0.03));
+            } else if (e.key === 'Home' || e.key === '0') {
+              e.preventDefault();
+              setSplitRatio(DEFAULT_SPLIT_RATIO);
+            }
+          }}
         />
 
         <PreviewPane

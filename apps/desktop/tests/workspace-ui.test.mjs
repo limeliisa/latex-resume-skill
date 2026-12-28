@@ -50,6 +50,10 @@ test('sanitizeLocalPath and formatDiagnosticsReport strip macOS, Linux, and Wind
     ui.sanitizeLocalPath('C:\\Users\\charlie\\AppData\\Local\\tectonic.exe'),
     'C:\\Users\\<user>\\AppData\\Local\\tectonic.exe'
   );
+  assert.equal(
+    ui.sanitizeLocalPath('C:/Users/charlie/AppData/Local/tectonic.exe'),
+    'C:/Users/<user>/AppData/Local/tectonic.exe'
+  );
 
   const report = ui.formatDiagnosticsReport(
     {

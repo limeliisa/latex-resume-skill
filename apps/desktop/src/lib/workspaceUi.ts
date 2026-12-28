@@ -40,7 +40,7 @@ export function sanitizeLocalPath(rawPath: string): string {
   return rawPath
     .replace(/\/Users\/[^/\s]+/g, '/Users/<user>')
     .replace(/\/home\/[^/\s]+/g, '/home/<user>')
-    .replace(/([A-Za-z]:\\Users\\)[^\\\s]+/g, '$1<user>');
+    .replace(/([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\s]+/gi, '$1<user>');
 }
 
 /**
