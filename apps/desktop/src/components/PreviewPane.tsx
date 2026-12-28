@@ -1,12 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
+  Maximize2,
   Play,
   ShieldCheck,
   Target,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -58,6 +62,27 @@ export function PreviewPane({
   const [rightTab, setRightTab] = useState<'preview' | 'ats'>('preview');
   const [zoom, setZoom] = useState<'fit' | number>('fit');
   const [showReport, setShowReport] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    if (lightboxIndex >= previewUrls.length) {
+      setLightboxIndex(previewUrls.length > 0 ? previewUrls.length - 1 : null);
+      return;
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIndex((i) => (i !== null && i > 0 ? i - 1 : i));
+      } else if (e.key === 'ArrowRight') {
+        setLightboxIndex((i) => (i !== null && i < previewUrls.length - 1 ? i + 1 : i));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIndex, previewUrls.length]);
 
   const canExport = !!verification?.passed && !dirtySinceBuild && !building && previewUrls.length > 0;
   const imgWidth = zoom === 'fit' ? '100%' : `${Math.round(595 * zoom)}px`;
@@ -154,6 +179,15 @@ export function PreviewPane({
               >
                 <ZoomIn size={14} />
               </button>
+              {previewUrls.length > 0 && (
+                <button
+                  className="btn ghost icon-only"
+                  title="全屏灯箱目视检查（支持 ←/→ 翻页、Esc 关闭）"
+                  onClick={() => setLightboxIndex(0)}
+                >
+                  <Maximize2 size={13} />
+                </button>
+              )}
             </>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -401,13 +435,50 @@ export function PreviewPane({
             previewUrls.map((url, idx) => (
               <div
                 key={idx}
-                className="preview-page-frame"
+                className="preview-page-frame clickable"
                 style={{ width: imgWidth }}
+                title="点击打开全屏高清灯箱目视检查"
+                onClick={() => setLightboxIndex(idx)}
               >
                 <img src={url} alt={`第 ${idx + 1} 页 PDF 渲染预览`} />
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {lightboxIndex !== null && previewUrls[lightboxIndex] && (
+        <div className="lightbox-backdrop" onClick={() => setLightboxIndex(null)}>
+          <div className="lightbox-bar" onClick={(e) => e.stopPropagation()}>
+            <button
+              className="btn"
+              disabled={lightboxIndex === 0}
+              onClick={() => setLightboxIndex((i) => (i !== null && i > 0 ? i - 1 : i))}
+            >
+              <ChevronLeft size={14} /> 上一页
+            </button>
+            <span>
+              第 {lightboxIndex + 1} / {previewUrls.length} 页 · 按 ← / → 切换 · Esc 关闭
+            </span>
+            <button
+              className="btn"
+              disabled={lightboxIndex >= previewUrls.length - 1}
+              onClick={() =>
+                setLightboxIndex((i) => (i !== null && i < previewUrls.length - 1 ? i + 1 : i))
+              }
+            >
+              下一页 <ChevronRight size={14} />
+            </button>
+            <button className="btn" onClick={() => setLightboxIndex(null)}>
+              <X size={14} /> 关闭
+            </button>
+          </div>
+          <div className="lightbox-stage" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={previewUrls[lightboxIndex]}
+              alt={`第 ${lightboxIndex + 1} 页全屏高清预览`}
+            />
+          </div>
         </div>
       )}
     </section>

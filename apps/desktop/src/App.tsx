@@ -45,6 +45,7 @@ import { PreviewPane } from './components/PreviewPane';
 import {
   DiffModal,
   DocViewerModal,
+  DoctorDiagnosticsModal,
   EditMetaModal,
   EvidenceAuditModal,
   ImportResumeModal,
@@ -66,6 +67,12 @@ import {
   dedupeMetricClaims,
   lineOffsetRange,
 } from './lib/evidenceHelpers';
+import {
+  DEFAULT_SPLIT_RATIO,
+  SPLIT_STORAGE_KEY,
+  clampSplitRatio,
+  computeSplitRatioFromPointer,
+} from './lib/workspaceUi';
 
 const DEFAULT_SELECTION: SelectionState = {
   bold: false,
@@ -228,7 +235,18 @@ export default function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showEvidenceAuditModal, setShowEvidenceAuditModal] = useState(false);
   const [showRedactModal, setShowRedactModal] = useState(false);
+  const [showDoctorModal, setShowDoctorModal] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [splitRatio, setSplitRatio] = useState<number>(() => {
+    try {
+      const saved = window.localStorage.getItem(SPLIT_STORAGE_KEY);
+      return saved ? clampSplitRatio(Number(saved)) : DEFAULT_SPLIT_RATIO;
+    } catch {
+      return DEFAULT_SPLIT_RATIO;
+    }
+  });
+  const [resizingSplit, setResizingSplit] = useState(false);
+  const workbenchRef = useRef<HTMLElement | null>(null);
   const [showLogos, setShowLogos] = useState(false);
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [diffModal, setDiffModal] = useState<{ diff: DiffResult; canRestore: boolean } | null>(
@@ -556,6 +574,7 @@ export default function App() {
         setShowSettingsModal(false);
         setShowEvidenceAuditModal(false);
         setShowRedactModal(false);
+        setShowDoctorModal(false);
         setShowEditMetaModal(false);
         setShowImportModal(false);
         setShowNewModal(false);
@@ -858,6 +877,38 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (!resizingSplit) return;
+    const onMove = (e: MouseEvent) => {
+      const el = workbenchRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const sbWidth = sidebarOpen ? 272 : 0;
+      const next = computeSplitRatioFromPointer(e.clientX, rect.left, rect.width, sbWidth);
+      setSplitRatio(next);
+    };
+    const onUp = () => {
+      setResizingSplit(false);
+      document.body.style.userSelect = '';
+    };
+    document.body.style.userSelect = 'none';
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      document.body.style.userSelect = '';
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [resizingSplit, sidebarOpen]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SPLIT_STORAGE_KEY, String(splitRatio));
+    } catch {
+      // ignore storage restrictions
+    }
+  }, [splitRatio]);
+
   const handleOpenLibraryDir = async () => {
     if (!isTauriRuntime()) return;
     try {
@@ -945,9 +996,15 @@ export default function App() {
           {toast && <span className={`status-pill ${toast.kind}`}>{toast.text}</span>}
           {!toast && saving && <span className="status-pill neutral">自动保存中...</span>}
           {doctor && (
-            <span className={`status-pill ${doctor.ready ? 'ok' : 'warn'}`}>
+            <button
+              type="button"
+              className={`status-pill ${doctor.ready ? 'ok' : 'warn'}`}
+              style={{ border: 'none', cursor: 'pointer' }}
+              title="点击查看本地环境诊断详情并复制脱敏报告"
+              onClick={() => setShowDoctorModal(true)}
+            >
               <Sparkles size={12} /> {doctor.ready ? `Rust · ${doctor.engine}` : '需准备引擎'}
-            </span>
+            </button>
           )}
           <button
             className="btn ghost icon-only"
@@ -971,7 +1028,16 @@ export default function App() {
         </div>
       )}
 
-      <main className={`workbench ${sidebarOpen ? '' : 'sidebar-collapsed'}`}>
+      <main
+        ref={workbenchRef}
+        className={`workbench ${sidebarOpen ? '' : 'sidebar-collapsed'}`}
+        style={
+          {
+            '--editor-fr': `${splitRatio}fr`,
+            '--preview-fr': `${Number((1 - splitRatio).toFixed(3))}fr`,
+          } as React.CSSProperties
+        }
+      >
         <Sidebar
           libraryRoot={libraryRoot}
           resumes={resumes}
@@ -1336,6 +1402,15 @@ export default function App() {
           </div>
         </section>
 
+        <div
+          className={`split-resizer ${resizingSplit ? 'dragging' : ''}`}
+          role="separator"
+          aria-orientation="vertical"
+          title="拖拽调整编辑区与预览区宽度（双击复位 50/50）"
+          onMouseDown={() => setResizingSplit(true)}
+          onDoubleClick={() => setSplitRatio(DEFAULT_SPLIT_RATIO)}
+        />
+
         <PreviewPane
           doctor={doctor}
           previewUrls={previewUrls}
@@ -1597,6 +1672,26 @@ export default function App() {
             flash('ok', `脱敏简历副本已导出至 ${destPath}`);
           }}
           onClose={() => setShowRedactModal(false)}
+        />
+      )}
+
+      {showDoctorModal && doctor && (
+        <DoctorDiagnosticsModal
+          doctor={doctor}
+          libraryRoot={libraryRoot}
+          settingUp={settingUp}
+          onRunSetup={handleRunSetup}
+          onCopyDiagnostics={(md) => {
+            if (!navigator.clipboard) {
+              flash('danger', '当前环境不支持自动写入剪贴板');
+              return;
+            }
+            void navigator.clipboard
+              .writeText(md)
+              .then(() => flash('ok', '已复制脱敏后的环境诊断报告（可直接粘贴至 GitHub Issue）'))
+              .catch(() => flash('danger', '写入剪贴板失败'));
+          }}
+          onClose={() => setShowDoctorModal(false)}
         />
       )}
 
